@@ -7,8 +7,8 @@ bersama (lewat persetujuan kedua kelompok, lihat `KESEPAKATAN.md` poin 7), lalu 
 | | |
 |---|---|
 | Repositori | https://github.com/shanlie20/Korpus_Bahasa_Jawa_wav2vec |
-| Commit yang disalin | `55ba2636801b2bd90aa8c782b013c314f77c389f` |
-| Tanggal salin | 2026-11-18 |
+| Commit yang disalin | `859ae209039ab15b8a6824f8d20c92f5f1a016ba` |
+| Tanggal salin | 2026-11-18 (diperbarui: perbaikan audio K3/S05 dan nomor segmen K3 S06_T03_004) |
 | Isi | `data/` (audio, metadata.csv, split.csv), `annotation/`, `KESEPAKATAN.md`, `README.md` |
 
 Catatan: README korpus menulis folder audio sebagai `audio/`, tetapi lokasi sebenarnya `data/audio/`.

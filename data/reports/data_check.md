@@ -1,12 +1,12 @@
 # Laporan Pemeriksaan Data
 
-Dibuat 2026-11-18 dari korpus commit `55ba2636801b2bd90aa8c782b013c314f77c389f` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
+Dibuat 2026-11-18 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
 
 ## Ringkasan per split
 
 | split | penutur | file | segmen | jam | rata2_segmen_s | maks_segmen_s |
 |---|---|---|---|---|---|---|
-| train | 12 | 199 | 850 | 1.91 | 8.1 | 23.8 |
+| train | 12 | 200 | 852 | 1.91 | 8.1 | 23.8 |
 | val | 4 | 61 | 280 | 0.7 | 9.0 | 24.2 |
 | test | 4 | 66 | 373 | 0.68 | 6.6 | 16.8 |
 
@@ -18,19 +18,9 @@ Dibuat 2026-11-18 dari korpus commit `55ba2636801b2bd90aa8c782b013c314f77c389f` 
 
 ### Path metadata dan split.csv tidak sama: OK
 
-### File audio tidak bisa dibaca: 1 temuan
+### File audio tidak bisa dibaca: OK
 
-| path | error |
-|---|---|
-| audio/K3/S05/S05_T04_005.wav | Error opening 'C:\\Users\\ASUS\\tubes-speech-asr\\ASR_Bahasa_Jawa_wav2vec2\\corpus\\data\\audio\\K3\\S05\\S05_T04_005.wav': Format not recognised. |
-
-### Format bukan 16 kHz / mono / PCM_16: 3 temuan
-
-| path | sample_rate | channels | subtype |
-|---|---|---|---|
-| audio/K3/S05/S05_T02_004.wav | 48000 | 1 | PCM_16 |
-| audio/K3/S05/S05_T04_006.wav | 48000 | 1 | PCM_16 |
-| audio/K3/S05/S05_T05_001.wav | 48000 | 1 | PCM_16 |
+### Format bukan 16 kHz / mono / PCM_16: OK
 
 ### duration_s di metadata beda > 0,5 s dari durasi asli: 9 temuan
 
@@ -58,14 +48,10 @@ Dibuat 2026-11-18 dari korpus commit `55ba2636801b2bd90aa8c782b013c314f77c389f` 
 |---|---|---|---|---|
 | K7 | S02_T01_001.wav | <NA> | 74.59 | 84.7 |
 
-### Nomor segmen ganda dalam satu file: 8 temuan
+### Nomor segmen ganda dalam satu file: 4 temuan
 
 | kelompok | file_asli | seg | start | end |
 |---|---|---|---|---|
-| K3 | S06_T03_004.wav | 2 | 5.59 | 10.4 |
-| K3 | S06_T03_004.wav | 3 | 10.4 | 16.43 |
-| K3 | S06_T03_004.wav | 2 | 16.43 | 21.21 |
-| K3 | S06_T03_004.wav | 3 | 21.21 | 24.6 |
 | K3 | S10_T03_001.wav | 2 | 5.34 | 15.06 |
 | K3 | S10_T03_001.wav | 2 | 15.06 | 22.28 |
 | K3 | S10_T03_004.wav | 3 | 11.65 | 23.76 |
@@ -75,12 +61,10 @@ Dibuat 2026-11-18 dari korpus commit `55ba2636801b2bd90aa8c782b013c314f77c389f` 
 
 ### Transkrip kosong: OK
 
-## Segmen yang dibuang (3)
+## Segmen yang dibuang (1)
 
 | utt_id | path | start | end | duration | text | reason |
 |---|---|---|---|---|---|---|
-| K3_S05_T04_005_s001 | audio/K3/S05/S05_T04_005.wav | 0.0 | 13.62 | 13.62 | mbiyen pas cilik aku seneng mangan onde onde karo klepon soale klepon kui manis manis ngenyangke terus murah | file audio tidak bisa dibaca |
-| K3_S05_T04_005_s002 | audio/K3/S05/S05_T04_005.wav | 13.62 | 23.16 | 9.54 | biasane aku karo ibuku tuku ndek pasar onok akeh da jajanan pasar liyane sing aku seneng yoiku nogo nogo sari | file audio tidak bisa dibaca |
 | K7_S01_T07_002_s009 | audio/K7/S01/S01_T07_002.wav | 51.98 | 52.12 | 0.14 | amarga saka kebanjiran iki cukup parah | segmen < 0.5 s |
 
 ## Segmen yang perlu dicek manual (10)

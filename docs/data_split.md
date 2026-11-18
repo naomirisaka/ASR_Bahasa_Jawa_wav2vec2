@@ -1,7 +1,7 @@
 # Pembagian Data
 
 Bahan laporan Bab 2.3 dan Lampiran C. Angka di bawah dihitung dari manifest
-(`data/manifests/`, korpus commit `55ba263`) setelah filter segmen. Tabel per penutur yang selalu
+(`data/manifests/`, korpus commit `859ae20`) setelah filter segmen. Tabel per penutur yang selalu
 mutakhir ada di `data/reports/speakers.csv`.
 
 ## Strategi
@@ -31,12 +31,11 @@ Konsekuensinya, skor test adalah estimasi dari 4 penutur saja dan tidak disertai
 
 | Set | Penutur | File | Segmen | Durasi (jam) |
 |---|---|---|---|---|
-| train | 12 | 199 | 850 | 1,91 |
+| train | 12 | 200 | 852 | 1,91 |
 | val | 4 | 61 | 280 | 0,70 |
 | test | 4 | 66 | 373 | 0,68 |
 
-Train tercatat 199 file, bukan 200, karena `K3/S05/S05_T04_005.wav` kosong (2 byte) dan kedua segmennya dibuang.
-Satu segmen lain dibuang karena durasinya 0,14 detik.
+Dari 1.506 segmen annotation, satu segmen dibuang karena durasinya hanya 0,14 detik (`K7_S01_T07_002_s009`).
 
 ## Penutur per set
 
@@ -44,7 +43,7 @@ Satu segmen lain dibuang karena durasinya 0,14 detik.
 |---|---|---|---|---|---|---|
 | train | K3_S03 | K3 | M | Arekan | 56 | 9,2 |
 | train | K3_S04 | K3 | M | Semarangan | 66 | 9,8 |
-| train | K3_S05 | K3 | M | Arekan | 62 | 7,3 |
+| train | K3_S05 | K3 | M | Arekan | 64 | 7,7 |
 | train | K3_S08 | K3 | F | Semarangan | 72 | 11,1 |
 | train | K3_S09 | K3 | F | Arekan | 86 | 9,0 |
 | train | K3_S10 | K3 | F | Arekan | 49 | 7,2 |

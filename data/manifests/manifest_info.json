@@ -1,6 +1,6 @@
 {
   "created": "2026-11-18",
-  "corpus_commit": "55ba2636801b2bd90aa8c782b013c314f77c389f",
+  "corpus_commit": "859ae209039ab15b8a6824f8d20c92f5f1a016ba",
   "audio_root": "corpus/data (kolom path relatif terhadap folder ini)",
   "filters": {
     "min_segment_s": 0.5,
@@ -10,8 +10,8 @@
   "text_norm": "text.normalize (KESEPAKATAN poin 3 + hapus penanda [..] + lebur diakritik)",
   "counts": {
     "train": {
-      "utterances": 850,
-      "hours": 1.907,
+      "utterances": 852,
+      "hours": 1.913,
       "speakers": 12
     },
     "val": {
@@ -25,5 +25,5 @@
       "speakers": 4
     }
   },
-  "dropped": 3
+  "dropped": 1
 }

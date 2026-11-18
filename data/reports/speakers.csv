@@ -5,7 +5,7 @@ test,K7_S01,K7,F,Surakarta-Yogyakarta,111,10.6
 test,K7_S02,K7,M,Surakarta-Yogyakarta,83,11.8
 train,K3_S03,K3,M,Arekan,56,9.2
 train,K3_S04,K3,M,Semarangan,66,9.8
-train,K3_S05,K3,M,Arekan,62,7.3
+train,K3_S05,K3,M,Arekan,64,7.7
 train,K3_S08,K3,F,Semarangan,72,11.1
 train,K3_S09,K3,F,Arekan,86,9.0
 train,K3_S10,K3,F,Arekan,49,7.2
