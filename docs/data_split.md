@@ -12,8 +12,20 @@ mutakhir ada di `data/reports/speakers.csv`.
 - **Unit data adalah segmen per ujaran** yang dipotong sesuai `start`/`end` annotation. Pemotongan dilakukan
   setelah split, sehingga semua segmen dari satu penutur tetap berada di set yang sama.
 - Validation dipakai untuk memantau training dan memilih checkpoint/konfigurasi. **Test hanya dipakai untuk evaluasi akhir.**
-- Split tetap ini adalah putaran 1 dari 5-fold. Putaran 2-5 hanya dijalankan bila waktu training memungkinkan
-  (keputusan Anggota 1 dan 3). Pembagian fold disimpan di repositori korpus bersama.
+
+### Mengapa split tetap, bukan n-fold cross validation
+
+Kelompok memutuskan **tidak memakai 5-fold** dan menjalankan semua eksperimen pada satu split tetap, dengan alasan:
+
+1. **Komparabilitas dengan K3.** Split tetap disepakati bersama, sehingga kedua kelompok diuji pada penutur test yang sama.
+2. **Komputasi terbatas.** Satu kali fine-tuning XLS-R 300M membutuhkan beberapa jam GPU. Dengan 5-fold, setiap
+   konfigurasi harus dilatih 5 kali. Waktu yang ada lebih bermanfaat untuk variasi eksperimen (perbandingan checkpoint,
+   learning rate, jumlah epoch) daripada mengulang satu konfigurasi.
+3. **Kelemahan test yang kecil ditangani lewat analisis.** Selain skor total, WER/CER dilaporkan per penutur dan
+   per dialek, sehingga terlihat seberapa besar skor bergantung pada penutur tertentu.
+
+Konsekuensinya, skor test adalah estimasi dari 4 penutur saja dan tidak disertai rentang variasi antar-fold
+(lihat Keterbatasan).
 
 ## Ringkasan
 
@@ -53,8 +65,9 @@ Satu segmen lain dibuang karena durasinya 0,14 detik.
 
 ## Keterbatasan
 
-- **Hanya 4 penutur test** (±41 menit), sehingga skor test sangat dipengaruhi karakter individu penutur. Laporkan
-  skor per penutur di samping skor total.
+- **Hanya 4 penutur test** (±41 menit), sehingga skor test sangat dipengaruhi karakter individu penutur. Karena tidak
+  memakai cross validation, tidak ada rentang variasi skor antar-fold; sebagai gantinya laporkan skor per penutur di
+  samping skor total.
 - **Dialek Mataraman hanya ada di test** (K3_S06), tidak pernah dilihat saat training. Kesalahan pada penutur ini
   sebagian bisa disebabkan dialek yang belum dikenal model, bukan murni kualitas model. Sebaliknya, **Jawa Timur
   hanya ada di train** (K7_S08).
