@@ -18,6 +18,7 @@ sendiri, karena hasil tiap tahap disimpan ke file. Di Colab/Kaggle, gunakan sel 
 ## Struktur
 
 ```
+├── colab_train.ipynb     training di Google Colab (Drive, resume otomatis)
 ├── main.ipynb            alur utama: setup, data, teks, audio, model, training, inferensi, evaluasi, demo
 ├── corpus/               salinan korpus bersama K7+K3 (read-only, sumber dan commit di corpus/SOURCE.md)
 ├── src/
@@ -33,7 +34,9 @@ sendiri, karena hasil tiap tahap disimpan ke file. Di Colab/Kaggle, gunakan sel 
 │   ├── manifests/        train/val/test.csv + manifest_info.json (dibuat main.ipynb bagian 1)
 │   ├── vocab.json        vocabulary karakter CTC (bagian 2)
 │   └── reports/          data_check.md, speakers.csv
+├── tests/                self-check tanpa GPU: python tests/test_audio_model.py
 ├── docs/data_split.md    strategi pembagian data dan keterbatasannya
+├── docs/model.md         model, preprocessing audio, library dan versi (bahan Bab 3-5)
 └── outputs/              checkpoint dan log training (tidak di-commit)
 ```
 
@@ -66,4 +69,5 @@ corpus/ (metadata.csv, split.csv, annotation/*.csv, audio/*.wav)
 - Korpus bersama K7+K3: https://github.com/shanlie20/Korpus_Bahasa_Jawa_wav2vec (aturan di `corpus/KESEPAKATAN.md`)
 - Pemeriksaan data terakhir: `data/reports/data_check.md`
 - Pembagian data: `docs/data_split.md`
+- Model, preprocessing audio, versi library dan checkpoint: `docs/model.md`
 - Model hasil fine-tuning: TODO (link Drive / Hugging Face)
