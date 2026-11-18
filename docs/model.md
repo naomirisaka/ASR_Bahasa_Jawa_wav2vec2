@@ -123,20 +123,21 @@ Evaluasi                             text.normalize ref & hyp → WER/CER corpus
 
 ### 4.3 Library dan framework
 
-Training dijalankan di Google Colab Pro dengan GPU NVIDIA A100-SXM4 40 GB dan Python 3.13. Kolom "Colab" diisi dari
-sel versi di `colab_train.ipynb` (bagian 5). Kolom "Laptop" adalah versi untuk menguji kode di CPU (`tests/`).
+Training dijalankan di Google Colab Pro dengan GPU NVIDIA A100-SXM4 40 GB (CUDA 13.0). Kolom "Colab" diambil dari sel
+versi di `colab_train.ipynb` (bagian 5) dan menjadi versi yang dilaporkan. Kolom "Laptop" adalah versi untuk menguji
+kode di CPU (`tests/`). Kode berjalan di kedua lingkungan.
 
 | Library | Colab (training) | Laptop (tes CPU) | Kegunaan | Sumber |
 |---|---|---|---|---|
-| Python | 3.13 | 3.12.4 | | python.org |
-| PyTorch | TODO | 2.12.1 | tensor, autograd, CTC loss | https://pytorch.org |
-| Hugging Face Transformers | TODO | 5.17.0 | `Wav2Vec2CTCTokenizer`, `Wav2Vec2FeatureExtractor`, `Wav2Vec2Processor`, `Wav2Vec2ForCTC`, `Trainer` | https://github.com/huggingface/transformers |
-| Hugging Face Datasets | TODO | 5.0.0 | dataset untuk Trainer | https://github.com/huggingface/datasets |
-| Accelerate | TODO | 1.15.0 | backend Trainer | https://github.com/huggingface/accelerate |
-| soundfile | TODO | 0.14.0 | membaca potongan WAV | https://github.com/bastibe/python-soundfile |
-| librosa | TODO | 1.0.0 | resample ke 16 kHz, deteksi hening | https://librosa.org |
-| jiwer | TODO | | WER/CER validation | https://github.com/jitsi/jiwer |
-| NumPy / pandas | TODO | 2.4.3 / 3.0.1 | array dan manifest | |
+| Python | 3.13.16 | 3.12.4 | | python.org |
+| PyTorch | 2.14.1+cu130 | 2.12.1 (CPU) | tensor, autograd, CTC loss | https://pytorch.org |
+| Hugging Face Transformers | 5.22.1 | 5.17.0 | `Wav2Vec2CTCTokenizer`, `Wav2Vec2FeatureExtractor`, `Wav2Vec2Processor`, `Wav2Vec2ForCTC`, `Trainer` | https://github.com/huggingface/transformers |
+| Hugging Face Datasets | 4.8.5 | 5.0.0 | dataset untuk Trainer | https://github.com/huggingface/datasets |
+| Accelerate | 1.15.0 | 1.15.0 | backend Trainer | https://github.com/huggingface/accelerate |
+| soundfile | 0.14.0 | 0.14.0 | membaca potongan WAV | https://github.com/bastibe/python-soundfile |
+| librosa | 0.11.0 | 1.0.0 | resample ke 16 kHz, deteksi hening | https://librosa.org |
+| jiwer | 4.0.0 | | WER/CER validation | https://github.com/jitsi/jiwer |
+| NumPy / pandas | 2.4.6 / 2.2.3 | 2.4.3 / 3.0.1 | array dan manifest | |
 
 Kode collator dan pemuatan model mengikuti pola tutorial Hugging Face "Fine-tuning XLS-R for Multi-Lingual ASR with
 Transformers" [4] (bagian `DataCollatorCTCWithPadding` dan `Wav2Vec2ForCTC.from_pretrained`), dengan beberapa perubahan:
