@@ -46,6 +46,17 @@ def test_train_and_resume():
             shutil.rmtree(run, ignore_errors=True)
 
 
+def test_last_complete_checkpoint_skips_partial():
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        assert train.last_complete_checkpoint(d / "belum_ada") is None
+        for name, complete in (("checkpoint-2", True), ("checkpoint-10", True), ("checkpoint-12", False)):
+            (d / name).mkdir()
+            if complete:
+                (d / name / "trainer_state.json").write_text("{}")
+        assert Path(train.last_complete_checkpoint(d)).name == "checkpoint-10"  # 10 > 2 secara numerik, 12 setengah jalan
+
+
 def test_freeze_encoder_callback():
     from types import SimpleNamespace
 
@@ -67,6 +78,8 @@ def test_freeze_encoder_callback():
 
 
 if __name__ == "__main__":
+    test_last_complete_checkpoint_skips_partial()
+    print("OK test_last_complete_checkpoint_skips_partial")
     test_freeze_encoder_callback()
     print("OK test_freeze_encoder_callback")
     test_train_and_resume()

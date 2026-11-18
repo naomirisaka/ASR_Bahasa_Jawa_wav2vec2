@@ -55,6 +55,15 @@ def make_compute_metrics(processor):
     return compute
 
 
+def last_complete_checkpoint(ckpt_dir) -> str | None:
+    """Checkpoint terbaru yang lengkap, atau None. Trainer menulis ``trainer_state.json`` paling akhir, jadi folder tanpa
+    file itu tertinggal setengah jalan (runtime putus atau Drive belum selesai sinkron) dan dilewati."""
+    from pathlib import Path
+
+    done = [p for p in Path(ckpt_dir).glob("checkpoint-*") if (p / "trainer_state.json").exists()]
+    return str(max(done, key=lambda p: int(p.name.split("-")[1]))) if done else None
+
+
 def freeze_encoder_callback(model, steps: int):
     """Hanya ``lm_head`` yang dilatih selama ``steps`` step pertama, lalu seluruh encoder dibuka (resep paper wav2vec 2.0).
 
@@ -89,7 +98,6 @@ def train(cfg: ExperimentConfig, paths: Paths):
     """
     import torch
     from transformers import Trainer, TrainingArguments, set_seed
-    from transformers.trainer_utils import get_last_checkpoint
 
     set_seed(cfg.seed)
     run = paths.run_dir(cfg.exp_id)
@@ -127,7 +135,7 @@ def train(cfg: ExperimentConfig, paths: Paths):
         compute_metrics=make_compute_metrics(processor), processing_class=processor,
         callbacks=[freeze_encoder_callback(net, freeze)] if freeze else None,
     )
-    last = get_last_checkpoint(str(ckpt_dir)) if ckpt_dir.exists() else None
+    last = last_complete_checkpoint(ckpt_dir)
     if last:
         print("Melanjutkan dari", last)
     t0 = time.time()
