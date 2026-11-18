@@ -3,7 +3,7 @@
 Sudah tersedia (dipakai bersama, jangan ubah signature tanpa kabar ke kelompok):
     load_segment(utt, paths) -> np.ndarray float32 mono 16 kHz
 
-Keputusan preprocessing (bahan laporan Bab 5.1, diukur pada 1.503 segmen manifest):
+Keputusan preprocessing (bahan laporan Bab 5.1, diukur pada 1.505 segmen manifest, korpus 859ae20):
     - Normalisasi amplitudo: level antar penutur berbeda ±20 dB (median RMS K3_S06 -35,6 dB, K3_S03 -16 dB),
       tetapi z-normalisasi feature extractor sudah menyamakannya. ``normalize_amplitude`` hanya untuk didengar/diplot.
     - VAD/trimming tidak dipakai: hening di awal-akhir segmen hanya 4% dari total durasi (median ±0,1 s) karena
@@ -19,7 +19,7 @@ from structs import TARGET_SR, Paths, Utterance
 
 
 def resample(wav: np.ndarray, orig_sr: int, target_sr: int = TARGET_SR) -> np.ndarray:
-    """Resample ke ``target_sr``. Dipakai untuk 3 file K3/S05 yang 48 kHz dan input demo/mikrofon."""
+    """Resample ke ``target_sr``. Dipakai untuk input demo/mikrofon dan file korpus yang bukan 16 kHz (sejak korpus 859ae20 tidak ada lagi)."""
     if orig_sr == target_sr:
         return wav
     import librosa

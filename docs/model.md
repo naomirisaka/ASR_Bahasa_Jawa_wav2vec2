@@ -1,7 +1,7 @@
 # Model dan Preprocessing Audio
 
 Bahan laporan Bab 3, Bab 4, dan Subbab 5.1, 5.2, 5.4, 5.6 (Anggota 2). Kode: `src/audio.py`, `src/model.py`,
-self-check `tests/test_audio_model.py`. Angka audio diukur pada 1.503 segmen manifest (main.ipynb bagian 3).
+self-check `tests/test_audio_model.py`. Angka audio diukur pada 1.505 segmen manifest dari korpus commit `859ae20` (main.ipynb bagian 3).
 
 ---
 
@@ -123,19 +123,20 @@ Evaluasi                             text.normalize ref & hyp → WER/CER corpus
 
 ### 4.3 Library dan framework
 
-Versi berikut dipakai untuk menguji kode Anggota 2 (`tests/test_audio_model.py`, CPU). Versi lingkungan training
-(Colab/Kaggle) dicatat Anggota 3 dan harus dipakai di laporan bila berbeda.
+Training dijalankan di Google Colab Pro dengan GPU NVIDIA A100-SXM4 40 GB dan Python 3.13. Kolom "Colab" diisi dari
+sel versi di `colab_train.ipynb` (bagian 5). Kolom "Laptop" adalah versi untuk menguji kode di CPU (`tests/`).
 
-| Library | Versi diuji | Kegunaan | Sumber |
-|---|---|---|---|
-| Python | 3.12.4 | | python.org |
-| PyTorch | 2.12.1 | tensor, autograd, CTC loss | https://pytorch.org |
-| Hugging Face Transformers | 5.17.0 | `Wav2Vec2CTCTokenizer`, `Wav2Vec2FeatureExtractor`, `Wav2Vec2Processor`, `Wav2Vec2ForCTC` | https://github.com/huggingface/transformers |
-| Hugging Face Datasets | 5.0.0 | dataset untuk Trainer | https://github.com/huggingface/datasets |
-| Accelerate | 1.15.0 | backend Trainer | https://github.com/huggingface/accelerate |
-| soundfile | 0.14.0 | membaca potongan WAV | https://github.com/bastibe/python-soundfile |
-| librosa | 1.0.0 | resample 48→16 kHz, deteksi hening | https://librosa.org |
-| NumPy / pandas | 2.4.3 / 3.0.1 | array dan manifest | |
+| Library | Colab (training) | Laptop (tes CPU) | Kegunaan | Sumber |
+|---|---|---|---|---|
+| Python | 3.13 | 3.12.4 | | python.org |
+| PyTorch | TODO | 2.12.1 | tensor, autograd, CTC loss | https://pytorch.org |
+| Hugging Face Transformers | TODO | 5.17.0 | `Wav2Vec2CTCTokenizer`, `Wav2Vec2FeatureExtractor`, `Wav2Vec2Processor`, `Wav2Vec2ForCTC`, `Trainer` | https://github.com/huggingface/transformers |
+| Hugging Face Datasets | TODO | 5.0.0 | dataset untuk Trainer | https://github.com/huggingface/datasets |
+| Accelerate | TODO | 1.15.0 | backend Trainer | https://github.com/huggingface/accelerate |
+| soundfile | TODO | 0.14.0 | membaca potongan WAV | https://github.com/bastibe/python-soundfile |
+| librosa | TODO | 1.0.0 | resample ke 16 kHz, deteksi hening | https://librosa.org |
+| jiwer | TODO | | WER/CER validation | https://github.com/jitsi/jiwer |
+| NumPy / pandas | TODO | 2.4.3 / 3.0.1 | array dan manifest | |
 
 Kode collator dan pemuatan model mengikuti pola tutorial Hugging Face "Fine-tuning XLS-R for Multi-Lingual ASR with
 Transformers" [4] (bagian `DataCollatorCTCWithPadding` dan `Wav2Vec2ForCTC.from_pretrained`), dengan beberapa perubahan:
@@ -175,16 +176,19 @@ ditetapkan Anggota 3 (Bab 5.5, 6, Lampiran D).
 
 ### 5.1 Preprocessing audio
 
-**Format.** 323 dari 327 file sudah 16 kHz mono PCM 16-bit. Tiga file K3/S05 berformat 48 kHz dan di-resample ke
-16 kHz saat dimuat (`librosa.resample`, metode soxr_hq), sehingga korpus asli tidak diubah. Satu file
-(`K3/S05/S05_T04_005.wav`) rusak dan kedua segmennya dibuang oleh `data.py`.
+**Format.** Seluruh 327 file sudah 16 kHz mono PCM 16-bit. Pada versi korpus sebelumnya, tiga file K3/S05 berformat
+48 kHz dan satu file (`K3/S05/S05_T04_005.wav`) kosong. Keduanya diperbaiki di repositori korpus bersama (commit
+`859ae20`). `audio.load_segment` tetap me-resample file yang bukan 16 kHz (`librosa.resample`, metode soxr_hq) saat
+dimuat, sehingga korpus asli tidak perlu diubah bila masalah ini muncul lagi.
 
 **Segmentasi.** File asli panjangnya sampai ±220 detik, terlalu panjang untuk satu input wav2vec 2.0 (memori
 attention naik kuadratik terhadap panjang). Segmentasi dilakukan dengan **batas `start`/`end` dari annotation
 manusia** (KESEPAKATAN poin 2), bukan VAD atau forced alignment. Dengan begitu setiap segmen sudah berpasangan dengan
 transkripnya dan tidak perlu penyejajaran ulang. `audio.load_segment` hanya membaca potongan itu dari disk. Hasilnya:
 segmen rata-rata 7,9 s, maksimum 24,2 s, sudah di bawah batas ±30 s. Saat training, segmen > `max_duration_s` = 20 s
-dibuang untuk menghemat VRAM: 3 segmen train (1,1 menit). Test tidak punya segmen > 20 s, jadi evaluasi tidak terkena.
+dibuang untuk menghemat VRAM: 3 dari 852 segmen train. Filter yang sama berlaku untuk validation selama training (4
+dari 280 segmen), jadi WER validation di log training dihitung atas 276 segmen. Test tidak punya segmen > 20 s, jadi
+evaluasi akhir tidak terkena.
 Segmentasi dilakukan setelah split, sehingga semua segmen dari satu penutur tetap berada di set yang sama.
 
 **Normalisasi amplitudo.** Level rekaman antarpenutur sangat berbeda:
@@ -193,7 +197,7 @@ Segmentasi dilakukan setelah split, sehingga semua segmen dari satu penutur teta
 |---|---|
 | RMS penutur paling pelan / paling keras | −35,6 dB (K3_S06, test) / −16,2 dB (K3_S03, train) |
 | Peak penutur paling pelan | 0,07 (K3_S06) |
-| Segmen dengan clipping (peak ≥ 0,999) | 174 dari 1.503 |
+| Segmen dengan clipping (peak ≥ 0,999) | 176 dari 1.505 |
 | DC offset | ±0 |
 
 Feature extractor wav2vec 2.0 (`do_normalize=True`) melakukan **z-normalisasi per ujaran**: x' = (x − μ) / σ. Operasi
@@ -256,13 +260,29 @@ y         = processor.tokenizer(utt.text_norm).input_ids
 | Kendala | Penanganan |
 |---|---|
 | File audio panjang (sampai ±220 s) | dipotong sesuai `start`/`end` annotation (maks 24,2 s). Segmen > 20 s dibuang saat training |
-| Format tidak seragam (3 file 48 kHz, 1 file rusak) | resample saat dimuat. File rusak dibuang dan dicatat di `data/reports/data_check.md` |
-| Level rekaman beda ±20 dB, 174 segmen clipping | z-normalisasi feature extractor. Clipping dicatat untuk analisis kesalahan |
+| Format tidak seragam pada korpus awal (3 file 48 kHz, 1 file kosong) | dilaporkan ke repositori korpus bersama dan diperbaiki di commit `859ae20`. `load_segment` tetap me-resample bila perlu |
+| Level rekaman beda ±20 dB, 176 segmen clipping | z-normalisasi feature extractor. Clipping dicatat untuk analisis kesalahan |
 | Perbedaan input XLS-R (attention mask) dan wav2vec2-base (tanpa mask) | feature extractor dimuat dari checkpoint masing-masing, bukan ditulis tangan |
-| Laptop anggota tanpa GPU (RAM 8 GB) | training di Colab/Kaggle (GPU T4 16 GB). Kode diuji di CPU dengan model wav2vec2 mini acak (`tests/`) |
-| VRAM XLS-R 300M (±12–16 GB) | fp16, CNN dibekukan, segmen ≤ 20 s, batch 8 × gradient accumulation 2. Bila masih OOM: `gradient_checkpointing`, batch lebih kecil, atau pakai wav2vec2-base |
+| Laptop anggota tanpa GPU (RAM 8 GB) | training di Google Colab Pro (A100 40 GB). Kode diuji di CPU dengan model wav2vec2 mini acak (`tests/`) |
+| VRAM XLS-R 300M | fp16, CNN dibekukan, segmen ≤ 20 s. Di A100, batch 8 dan batch 16 (8 × accumulation 2) muat tanpa `gradient_checkpointing` |
+| Runtime Colab bisa terputus | checkpoint tiap 200 step ke Google Drive (`outputs/` di-symlink ke Drive), resume otomatis. Checkpoint yang terpotong saat ditulis (tanpa `trainer_state.json`) dilewati oleh `train.last_complete_checkpoint` |
+| Repositori kode privat, perlu di-clone di Colab | token GitHub classic (scope `repo`) disimpan di Colab Secrets, tidak ditulis di notebook |
+| **wav2vec2-base macet di keluaran blank** (WER 1,0, loss ±2,9) dengan lr 3e-4, bahkan setelah 60 epoch | lr diturunkan ke 1e-4: base mulai keluar dari fase blank di step ±1.500 (XLS-R di step ±300). Melatih `lm_head` saja selama 500 step pertama (resep paper [1]) dengan lr 5e-5 tidak mempercepat dan hasilnya sedikit lebih buruk. Lihat tabel di bawah |
+| Val loss naik sementara WER validation masih turun (overfitting pada loss) | checkpoint dipilih dengan WER validation, bukan loss |
 | Data hanya 1,9 jam, rawan overfitting | CNN dibekukan, SpecAugment (`mask_time_prob`), dropout bawaan, checkpoint dipilih dengan WER validation |
 | Dialek dan campur kode | ditangani lewat analisis per dialek (Bab 8.3), lihat keterbatasan di `docs/data_split.md` |
+
+Riwayat run yang mendasari baris di atas (validation 276 segmen, A100; waktu = `train_runtime`). Dua run `*_baseline`
+memakai manifest sebelum korpus `859ae20` (train 2 segmen lebih sedikit); manifest validation sama untuk semua run.
+
+| exp_id | Model | lr | Batch efektif | Epoch | WER val terbaik | CER val | Keluar fase blank | Waktu |
+|---|---|---|---|---|---|---|---|---|
+| `xlsr300m_baseline` | XLS-R 300M | 3e-4 | 16 | 30 | **0,503** | **0,169** | step ±300 | ±35 mnt |
+| `xlsr300m_bs8_e60` (`mask_time_prob` 0) | XLS-R 300M | 3e-4 | 8 | 60 | 0,509 | 0,174 | step ±400 | 91 mnt |
+| `w2v2base_baseline` | base | 3e-4 | 16 | 30 | 1,000 | 1,000 | tidak | |
+| `w2v2base_bs8_e60` | base | 3e-4 | 8 | 60 | 1,000 | 1,000 | tidak | 76 mnt |
+| `w2v2base_lr1e4` | base | 1e-4 | 8 | 30 | 0,652 | 0,216 | step ±1.500 | 39 mnt |
+| `w2v2base_lr5e5_freeze` (`lm_head` saja 500 step) | base | 5e-5 | 8 | 40 | 0,669 | 0,224 | step ±1.500 | 52 mnt |
 
 ---
 
