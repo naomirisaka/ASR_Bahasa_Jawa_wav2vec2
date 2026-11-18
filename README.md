@@ -1,1 +1,69 @@
-# ASR_Bahasa_Jawa_wav2vec2
+# ASR Bahasa Jawa dengan wav2vec 2.0
+
+Tugas Besar IF4071 Pemrosesan Ucapan Fase 2, Kelompok 7. Sistem ini melakukan fine-tuning wav2vec 2.0 (XLS-R 300M,
+dengan wav2vec2-base sebagai pembanding) dengan CTC pada korpus bahasa Jawa gabungan K7 dan K3 (20 penutur, ±3,3 jam).
+
+## Menjalankan
+
+```bash
+git clone https://github.com/naomirisaka/ASR_Bahasa_Jawa_wav2vec2.git
+cd ASR_Bahasa_Jawa_wav2vec2
+pip install -r requirements.txt
+jupyter notebook main.ipynb
+```
+
+Semua langkah ada di `main.ipynb`. Jalankan **Bagian 0** terlebih dulu. Setelah itu setiap bagian bisa dijalankan
+sendiri, karena hasil tiap tahap disimpan ke file. Di Colab/Kaggle, gunakan sel pertama notebook untuk clone dan install.
+
+## Struktur
+
+```
+├── main.ipynb            alur utama: setup, data, teks, audio, model, training, inferensi, evaluasi, demo
+├── corpus/               salinan korpus bersama K7+K3 (read-only, sumber dan commit di corpus/SOURCE.md)
+├── src/
+│   ├── structs.py        struct bersama: Paths, Utterance, ExperimentConfig, Prediction, EvalResult
+│   ├── data.py           pemeriksaan korpus, manifest, ringkasan penutur        (Anggota 1)
+│   ├── text.py           normalisasi teks + vocabulary karakter                  (Anggota 1)
+│   ├── audio.py          pemuatan segmen, resample, preprocessing audio          (Anggota 2)
+│   ├── model.py          processor, model wav2vec2 + CTC, data collator          (Anggota 2)
+│   ├── train.py          fine-tuning                                             (Anggota 3)
+│   ├── metrics.py        WER/CER corpus-level + analisis kesalahan               (Anggota 4)
+│   └── infer.py          inferensi, decoding CTC, demo                           (Anggota 5)
+├── data/
+│   ├── manifests/        train/val/test.csv + manifest_info.json (dibuat main.ipynb bagian 1)
+│   ├── vocab.json        vocabulary karakter CTC (bagian 2)
+│   └── reports/          data_check.md, speakers.csv
+├── docs/data_split.md    strategi pembagian data dan keterbatasannya
+└── outputs/              checkpoint dan log training (tidak di-commit)
+```
+
+## Alur data
+
+```
+corpus/ (metadata.csv, split.csv, annotation/*.csv, audio/*.wav)
+  └─ data.build_utterances ─> data/manifests/{train,val,test}.csv      satu baris = satu Utterance (segmen ujaran)
+       └─ audio.load_segment ─> waveform 16 kHz
+            └─ model + train ─> outputs/runs/<exp_id>/
+                 └─ infer.predict_manifest ─> list[Prediction]
+                      └─ metrics.corpus_scores ─> EvalResult (WER, CER)
+```
+
+- Satu segmen = potongan `start`-`end` dari annotation. Durasi segmen paling panjang 24 detik, jadi tidak
+  perlu pemotongan tambahan.
+- Kolom `path` di manifest relatif terhadap `corpus/data/`.
+- `text_norm` (hasil `text.normalize`) dipakai sebagai target CTC **dan** untuk skoring.
+
+## Aturan kerja kelompok
+
+- Kerjakan logika di file `src/` milikmu. Notebook hanya memanggil fungsi supaya jarang terjadi konflik merge.
+- **Kosongkan output notebook sebelum commit** (Kernel → Restart & Clear Output). Output audio dan grafik membuat file besar dan memicu konflik.
+- Jangan edit `corpus/`. Perbaikan data dilakukan lewat repositori korpus bersama, lalu disalin ulang (lihat `corpus/SOURCE.md`).
+- Ubah `src/structs.py` hanya setelah memberi kabar ke kelompok.
+- Satu run training = satu `ExperimentConfig` dengan `exp_id` unik. Konfigurasi tersimpan otomatis di folder run.
+
+## Data dan referensi
+
+- Korpus bersama K7+K3: https://github.com/shanlie20/Korpus_Bahasa_Jawa_wav2vec (aturan di `corpus/KESEPAKATAN.md`)
+- Pemeriksaan data terakhir: `data/reports/data_check.md`
+- Pembagian data: `docs/data_split.md`
+- Model hasil fine-tuning: TODO (link Drive / Hugging Face)

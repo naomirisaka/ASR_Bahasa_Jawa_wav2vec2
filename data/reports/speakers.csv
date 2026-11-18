@@ -1,0 +1,21 @@
+split,speaker_id,kelompok,gender,dialek,segmen,menit
+test,K3_S01,K3,M,Arekan,113,11.6
+test,K3_S06,K3,F,Mataraman,66,7.2
+test,K7_S01,K7,F,Surakarta-Yogyakarta,111,10.6
+test,K7_S02,K7,M,Surakarta-Yogyakarta,83,11.8
+train,K3_S03,K3,M,Arekan,56,9.2
+train,K3_S04,K3,M,Semarangan,66,9.8
+train,K3_S05,K3,M,Arekan,62,7.3
+train,K3_S08,K3,F,Semarangan,72,11.1
+train,K3_S09,K3,F,Arekan,86,9.0
+train,K3_S10,K3,F,Arekan,49,7.2
+train,K7_S03,K7,F,Jawa (dialek tidak dicatat),97,10.2
+train,K7_S05,K7,M,Surakarta-Yogyakarta,86,8.6
+train,K7_S06,K7,M,Surakarta-Yogyakarta,102,12.7
+train,K7_S07,K7,M,Jawa (dialek tidak dicatat),55,9.5
+train,K7_S08,K7,F,Jawa Timur,59,9.0
+train,K7_S10,K7,F,Surakarta-Yogyakarta,60,10.9
+val,K3_S02,K3,M,Semarangan,68,11.3
+val,K3_S07,K3,F,Semarangan,41,5.9
+val,K7_S04,K7,M,Surakarta-Yogyakarta,102,12.7
+val,K7_S09,K7,F,Surakarta-Yogyakarta,69,12.1

@@ -1,0 +1,16 @@
+# Hasil training (checkpoint besar: simpan di Drive / Hugging Face, link di README)
+outputs/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

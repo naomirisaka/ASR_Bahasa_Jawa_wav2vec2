@@ -1,0 +1,15 @@
+# Data, teks, audio (bagian 0-3 main.ipynb). Versi = yang dipakai saat manifest dibuat.
+pandas>=2.0
+numpy>=1.26
+soundfile>=0.12.1
+librosa>=0.10.2
+matplotlib>=3.8
+jiwer==4.0.0
+
+# Model dan training (bagian 4-8). TODO(Alfansya): kunci versi persis setelah lingkungan training ditetapkan,
+# lalu catat di laporan Bab 4.3.
+torch>=2.2
+torchaudio>=2.2
+transformers>=4.40
+datasets>=2.19
+accelerate>=0.30
