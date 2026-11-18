@@ -55,13 +55,37 @@ def make_compute_metrics(processor):
     return compute
 
 
+def freeze_encoder_callback(model, steps: int):
+    """Hanya ``lm_head`` yang dilatih selama ``steps`` step pertama, lalu seluruh encoder dibuka (resep paper wav2vec 2.0).
+
+    Mencegah encoder pretrained rusak oleh gradien besar dari ``lm_head`` yang masih acak. Aman untuk resume:
+    status dihitung ulang dari ``state.global_step``.
+    """
+    from transformers import TrainerCallback
+
+    params = [p for p in model.wav2vec2.parameters() if p.requires_grad]  # feature encoder yang sudah beku tetap beku
+
+    class _Freeze(TrainerCallback):
+        def on_train_begin(self, args, state, control, **kw):
+            for p in params:
+                p.requires_grad = state.global_step >= steps
+
+        def on_step_end(self, args, state, control, **kw):
+            if state.global_step == steps:
+                for p in params:
+                    p.requires_grad = True
+
+    return _Freeze()
+
+
 def train(cfg: ExperimentConfig, paths: Paths):
     """Fine-tuning dengan ``Trainer``. Return path model terbaik (``<run>/best``, berisi model + processor).
 
     Tahan putus runtime (Colab): checkpoint disimpan tiap ``cfg.eval_steps`` di ``<run>/checkpoints``. Jalankan fungsi ini
     lagi dengan ``cfg`` yang SAMA dan training dilanjutkan dari checkpoint terakhir.
     ``cfg.extra["limit"] = N`` memakai N segmen pertama saja (smoke test). ``cfg.extra["gradient_checkpointing"]`` = True
-    bila VRAM kurang.
+    bila VRAM kurang. ``cfg.extra["freeze_transformer_steps"] = N`` melatih ``lm_head`` saja selama N step pertama
+    (untuk wav2vec2-base yang macet di keluaran blank).
     """
     import torch
     from transformers import Trainer, TrainingArguments, set_seed
@@ -95,10 +119,13 @@ def train(cfg: ExperimentConfig, paths: Paths):
         load_best_model_at_end=True, metric_for_best_model="wer", greater_is_better=False,
         logging_steps=25, seed=cfg.seed, report_to="none",
     )
+    net = model.build_model(cfg, processor)
+    freeze = cfg.extra.get("freeze_transformer_steps", 0)
     trainer = Trainer(
-        model=model.build_model(cfg, processor), args=args, train_dataset=train_ds, eval_dataset=val_ds,
+        model=net, args=args, train_dataset=train_ds, eval_dataset=val_ds,
         data_collator=model.DataCollatorCTCWithPadding(processor),
         compute_metrics=make_compute_metrics(processor), processing_class=processor,
+        callbacks=[freeze_encoder_callback(net, freeze)] if freeze else None,
     )
     last = get_last_checkpoint(str(ckpt_dir)) if ckpt_dir.exists() else None
     if last:
