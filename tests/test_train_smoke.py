@@ -32,16 +32,28 @@ def test_train_and_resume():
             reloaded = Wav2Vec2Processor.from_pretrained(best)  # yang dilakukan infer.load_trained
             assert len(reloaded.tokenizer) == 29 and reloaded.feature_extractor.return_attention_mask
             assert (best / "config.json").exists()
-            log = json.loads((run / "log_history.json").read_text())["log_history"]
+            out = json.loads((run / "log_history.json").read_text())
+            log = out["log_history"]
             assert any("eval_wer" in x for x in log), "validation WER tidak tercatat"
             steps_1 = max(x["step"] for x in log)
+            assert [(s["start_step"], s["end_step"]) for s in out["sessions"]] == [(0, steps_1)], out["sessions"]
+            total_1 = out["train_seconds_total"]
+            assert total_1 == out["sessions"][0]["seconds"] >= 0
+            ckpt = train.last_complete_checkpoint(run / "checkpoints")
+            assert (Path(ckpt) / train.TIME_FILE).exists(), "riwayat waktu tidak ikut tersimpan di checkpoint"
 
             # runtime "putus", lalu dijalankan lagi dengan epoch lebih banyak: harus lanjut, bukan mulai dari nol
             train.train(replace(cfg, num_train_epochs=3), paths)
-            log = json.loads((run / "log_history.json").read_text())["log_history"]
-            steps_2 = max(x["step"] for x in log)
+            out = json.loads((run / "log_history.json").read_text())
+            steps_2 = max(x["step"] for x in out["log_history"])
             assert steps_2 > steps_1, (steps_1, steps_2)
-            print("steps:", steps_1, "->", steps_2)
+
+            # waktu sesi pertama tidak hilang setelah resume
+            sessions = out["sessions"]
+            assert [(s["start_step"], s["end_step"]) for s in sessions] == [(0, steps_1), (steps_1, steps_2)], sessions
+            assert sessions[0]["seconds"] == total_1
+            assert out["train_seconds_total"] == sum(s["seconds"] for s in sessions) >= total_1
+            print("steps:", steps_1, "->", steps_2, "| sesi:", sessions)
         finally:
             shutil.rmtree(run, ignore_errors=True)
 
@@ -55,6 +67,20 @@ def test_last_complete_checkpoint_skips_partial():
             if complete:
                 (d / name / "trainer_state.json").write_text("{}")
         assert Path(train.last_complete_checkpoint(d)).name == "checkpoint-10"  # 10 > 2 secara numerik, 12 setengah jalan
+
+
+def test_previous_sessions_from_old_checkpoint():
+    """Checkpoint dari kode lama (tanpa train_time.json): waktunya tidak diketahui, bukan dianggap 0."""
+    with tempfile.TemporaryDirectory() as d:
+        assert train.previous_sessions(None) == []
+        old = Path(d) / "checkpoint-400"
+        old.mkdir()
+        sessions = train.previous_sessions(str(old))
+        assert sessions == [{"start_step": 0, "end_step": 400, "seconds": None}]
+        assert train.total_seconds(sessions) is None
+        assert train.total_seconds(sessions + [{"start_step": 400, "end_step": 600, "seconds": 30}]) is None
+        assert train.total_seconds([{"start_step": 0, "end_step": 200, "seconds": 20},
+                                    {"start_step": 200, "end_step": 400, "seconds": 25}]) == 45
 
 
 def test_freeze_encoder_callback():
@@ -80,6 +106,8 @@ def test_freeze_encoder_callback():
 if __name__ == "__main__":
     test_last_complete_checkpoint_skips_partial()
     print("OK test_last_complete_checkpoint_skips_partial")
+    test_previous_sessions_from_old_checkpoint()
+    print("OK test_previous_sessions_from_old_checkpoint")
     test_freeze_encoder_callback()
     print("OK test_freeze_encoder_callback")
     test_train_and_resume()

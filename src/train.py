@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import math
 import time
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -64,6 +65,58 @@ def last_complete_checkpoint(ckpt_dir) -> str | None:
     return str(max(done, key=lambda p: int(p.name.split("-")[1]))) if done else None
 
 
+TIME_FILE = "train_time.json"  # riwayat sesi training, ditulis ke setiap checkpoint
+
+
+def previous_sessions(checkpoint: str | None) -> list[dict]:
+    """Riwayat sesi sebelum ``checkpoint`` (dibaca dari ``TIME_FILE`` di folder checkpoint itu).
+
+    Checkpoint dari versi kode lama tidak punya file ini: waktunya dicatat ``None`` (tidak diketahui), bukan 0.
+    """
+    if not checkpoint:
+        return []
+    f = Path(checkpoint) / TIME_FILE
+    if f.exists():
+        return json.loads(f.read_text())
+    return [{"start_step": 0, "end_step": int(Path(checkpoint).name.split("-")[1]), "seconds": None}]
+
+
+def total_seconds(sessions: list[dict]) -> int | None:
+    """Jumlah waktu semua sesi, atau None bila ada sesi yang waktunya tidak diketahui."""
+    secs = [s["seconds"] for s in sessions]
+    return None if None in secs else sum(secs)
+
+
+def train_time_callback(start_step: int, previous: list[dict]):
+    """Mencatat waktu training per sesi ke setiap checkpoint, supaya waktu total tetap utuh walau runtime putus.
+
+    ``Trainer`` hanya mengukur sesi yang sedang berjalan (``train_runtime``), jadi run yang di-resume kehilangan waktu
+    sesi sebelumnya. Callback ini menulis ``previous`` + sesi saat ini ke ``<checkpoint>/train_time.json`` setiap kali
+    checkpoint disimpan. Saat resume, riwayat dibaca lagi dengan ``previous_sessions``. Waktu sejak checkpoint terakhir
+    sampai runtime putus tidak tercatat, karena step itu memang diulang di sesi berikutnya.
+    """
+    from transformers import TrainerCallback
+
+    class _Time(TrainerCallback):
+        t0 = None
+
+        def sessions(self, state) -> list[dict]:
+            if self.t0 is None or state.global_step <= start_step:  # tidak ada step baru (mis. run sudah selesai)
+                return list(previous)
+            return previous + [{"start_step": start_step, "end_step": state.global_step,
+                                "seconds": round(time.time() - self.t0)}]
+
+        def on_train_begin(self, args, state, control, **kw):
+            self.t0 = time.time()
+
+        def on_save(self, args, state, control, **kw):
+            ckpt = Path(args.output_dir) / f"checkpoint-{state.global_step}"
+            if ckpt.is_dir():
+                (ckpt / TIME_FILE).write_text(json.dumps(self.sessions(state), indent=1))
+
+    return _Time()
+
+
 def freeze_encoder_callback(model, steps: int):
     """Hanya ``lm_head`` yang dilatih selama ``steps`` step pertama, lalu seluruh encoder dibuka (resep paper wav2vec 2.0).
 
@@ -95,6 +148,8 @@ def train(cfg: ExperimentConfig, paths: Paths):
     ``cfg.extra["limit"] = N`` memakai N segmen pertama saja (smoke test). ``cfg.extra["gradient_checkpointing"]`` = True
     bila VRAM kurang. ``cfg.extra["freeze_transformer_steps"] = N`` melatih ``lm_head`` saja selama N step pertama
     (untuk wav2vec2-base yang macet di keluaran blank).
+    ``<run>/log_history.json`` mencatat ``train_seconds_total`` (waktu training semua sesi, termasuk sebelum resume)
+    dan ``sessions`` (rincian per sesi).
     """
     import torch
     from transformers import Trainer, TrainingArguments, set_seed
@@ -128,22 +183,30 @@ def train(cfg: ExperimentConfig, paths: Paths):
         logging_steps=25, seed=cfg.seed, report_to="none",
     )
     net = model.build_model(cfg, processor)
+    last = last_complete_checkpoint(ckpt_dir)
+    if last:
+        print("Melanjutkan dari", last)
+    timer = train_time_callback(int(Path(last).name.split("-")[1]) if last else 0, previous_sessions(last))
+    callbacks = [timer]
     freeze = cfg.extra.get("freeze_transformer_steps", 0)
+    if freeze:
+        callbacks.append(freeze_encoder_callback(net, freeze))
     trainer = Trainer(
         model=net, args=args, train_dataset=train_ds, eval_dataset=val_ds,
         data_collator=model.DataCollatorCTCWithPadding(processor),
         compute_metrics=make_compute_metrics(processor), processing_class=processor,
-        callbacks=[freeze_encoder_callback(net, freeze)] if freeze else None,
+        callbacks=callbacks,
     )
-    last = last_complete_checkpoint(ckpt_dir)
-    if last:
-        print("Melanjutkan dari", last)
     t0 = time.time()
     trainer.train(resume_from_checkpoint=last)
 
     best = run / "best"
     trainer.save_model(str(best))
     processor.save_pretrained(str(best))
+    sessions = timer.sessions(trainer.state)
     (run / "log_history.json").write_text(json.dumps(
-        {"train_seconds_this_session": round(time.time() - t0), "log_history": trainer.state.log_history}, indent=1))
+        {"train_seconds_this_session": round(time.time() - t0),
+         "train_seconds_total": total_seconds(sessions),  # None bila ada sesi lama yang waktunya tidak tercatat
+         "sessions": sessions,
+         "log_history": trainer.state.log_history}, indent=1))
     return best
