@@ -170,6 +170,31 @@ def freeze_encoder_callback(model, steps: int):
     return _Freeze()
 
 
+def evaluate_checkpoint(model_dir, paths: Paths, batch_size: int = 8, max_duration_s: float = 20.0,
+                        limit: int | None = None) -> dict:
+    """WER/CER validation model hasil fine-tuning (folder ``best/``), dihitung dengan cara yang sama seperti saat training.
+
+    Dipakai untuk memastikan model yang tersimpan utuh dan bisa dimuat ulang: hasilnya harus sama dengan ``eval_wer``
+    terbaik di ``log_history.json``. Samakan ``batch_size`` dengan ``per_device_train_batch_size`` run tersebut, karena
+    wav2vec2-base (tanpa attention mask) ikut terpengaruh padding dalam batch. Hanya memakai split validation.
+    """
+    import tempfile
+
+    import torch
+    from transformers import Trainer, TrainingArguments, Wav2Vec2ForCTC, Wav2Vec2Processor
+
+    processor = Wav2Vec2Processor.from_pretrained(model_dir)
+    net = Wav2Vec2ForCTC.from_pretrained(model_dir)
+    df = data.load_manifest(paths, "val")
+    ds = prepare_dataset(df.head(limit) if limit else df, paths, processor,
+                         ExperimentConfig(exp_id="eval", max_duration_s=max_duration_s))
+    args = TrainingArguments(output_dir=tempfile.mkdtemp(), per_device_eval_batch_size=batch_size,
+                             fp16=torch.cuda.is_available(), report_to="none")  # fp16 seperti evaluasi saat training
+    trainer = Trainer(model=net, args=args, eval_dataset=ds, data_collator=model.DataCollatorCTCWithPadding(processor),
+                      compute_metrics=make_compute_metrics(processor), processing_class=processor)
+    return {"n_segments": len(ds), **trainer.evaluate()}
+
+
 def train(cfg: ExperimentConfig, paths: Paths):
     """Fine-tuning dengan ``Trainer``. Return path model terbaik (``<run>/best``, berisi model + processor).
 

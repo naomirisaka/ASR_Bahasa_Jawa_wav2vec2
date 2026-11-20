@@ -43,6 +43,12 @@ def test_train_and_resume():
             ckpt = train.last_complete_checkpoint(run / "checkpoints")
             assert (Path(ckpt) / train.TIME_FILE).exists(), "riwayat waktu tidak ikut tersimpan di checkpoint"
 
+            # model di best/ bisa dimuat ulang dan memberi WER validation yang sama dengan yang terbaik di log
+            ev = train.evaluate_checkpoint(best, paths, batch_size=2, limit=12)
+            best_wer = min(x["eval_wer"] for x in log if "eval_wer" in x)
+            assert abs(ev["eval_wer"] - best_wer) < 1e-6, (ev["eval_wer"], best_wer)
+            assert ev["n_segments"] == 12
+
             # runtime "putus", lalu dijalankan lagi dengan epoch lebih banyak: harus lanjut, bukan mulai dari nol
             train.train(replace(cfg, num_train_epochs=3), paths)
             out = json.loads((run / "log_history.json").read_text())
