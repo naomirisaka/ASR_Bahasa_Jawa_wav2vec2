@@ -6,10 +6,10 @@ librosa>=0.10.2
 matplotlib>=3.8
 jiwer==4.0.0
 
-# Model dan training (bagian 4-8). TODO(Alfansya): kunci versi persis setelah lingkungan training ditetapkan,
-# lalu catat di laporan Bab 4.3.
+# Model dan training. Versi persis = lingkungan training Colab.
+# torch sengaja tidak dikunci persis: build-nya terikat versi CUDA tiap lingkungan, jadi
+# memakai torch bawaan lingkungan. Mengunci versi bisa memicu instal ulang torch yang tidak cocok dengan CUDA.
 torch>=2.2
-torchaudio>=2.2
-transformers>=4.46
-datasets>=2.19
-accelerate>=0.30
+transformers==5.22.1
+datasets==4.8.5
+accelerate==1.15.0
