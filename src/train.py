@@ -87,26 +87,56 @@ def total_seconds(sessions: list[dict]) -> int | None:
     return None if None in secs else sum(secs)
 
 
+def gpu_info() -> dict:
+    """Nama GPU dan VRAM total (GiB) perangkat CUDA yang dipakai, atau ``None`` bila training di CPU."""
+    import torch
+
+    if not torch.cuda.is_available():
+        return {"gpu": None, "vram_total_gb": None}
+    dev = torch.cuda.current_device()
+    return {"gpu": torch.cuda.get_device_name(dev),
+            "vram_total_gb": round(torch.cuda.get_device_properties(dev).total_memory / 2**30, 2)}
+
+
+def vram_peak_gb() -> float | None:
+    """VRAM puncak (GiB) yang dicadangkan PyTorch sejak ``torch.cuda.reset_peak_memory_stats``, atau ``None`` di CPU.
+
+    Memakai memori *reserved* (dialokasikan + cache allocator), yaitu jumlah yang harus disediakan GPU, sehingga bisa
+    dibandingkan langsung dengan VRAM total untuk menilai apakah konfigurasi muat di GPU lain (mis. T4 16 GB).
+    """
+    import torch
+
+    return round(torch.cuda.max_memory_reserved() / 2**30, 2) if torch.cuda.is_available() else None
+
+
 def train_time_callback(start_step: int, previous: list[dict]):
-    """Mencatat waktu training per sesi ke setiap checkpoint, supaya waktu total tetap utuh walau runtime putus.
+    """Mencatat waktu, GPU, dan VRAM puncak per sesi training ke setiap checkpoint, supaya tetap utuh walau runtime putus.
 
     ``Trainer`` hanya mengukur sesi yang sedang berjalan (``train_runtime``), jadi run yang di-resume kehilangan waktu
     sesi sebelumnya. Callback ini menulis ``previous`` + sesi saat ini ke ``<checkpoint>/train_time.json`` setiap kali
     checkpoint disimpan. Saat resume, riwayat dibaca lagi dengan ``previous_sessions``. Waktu sejak checkpoint terakhir
-    sampai runtime putus tidak tercatat, karena step itu memang diulang di sesi berikutnya.
+    sampai runtime putus tidak tercatat, karena step itu memang diulang di sesi berikutnya. GPU dicatat per sesi karena
+    sesi hasil resume bisa mendapat GPU yang berbeda.
     """
     from transformers import TrainerCallback
 
     class _Time(TrainerCallback):
         t0 = None
+        gpu = None
 
         def sessions(self, state) -> list[dict]:
             if self.t0 is None or state.global_step <= start_step:  # tidak ada step baru (mis. run sudah selesai)
                 return list(previous)
             return previous + [{"start_step": start_step, "end_step": state.global_step,
-                                "seconds": round(time.time() - self.t0)}]
+                                "seconds": round(time.time() - self.t0), **self.gpu,
+                                "vram_peak_gb": vram_peak_gb()}]
 
         def on_train_begin(self, args, state, control, **kw):
+            import torch
+
+            if torch.cuda.is_available():
+                torch.cuda.reset_peak_memory_stats()
+            self.gpu = gpu_info()
             self.t0 = time.time()
 
         def on_save(self, args, state, control, **kw):
@@ -149,7 +179,7 @@ def train(cfg: ExperimentConfig, paths: Paths):
     bila VRAM kurang. ``cfg.extra["freeze_transformer_steps"] = N`` melatih ``lm_head`` saja selama N step pertama
     (untuk wav2vec2-base yang macet di keluaran blank).
     ``<run>/log_history.json`` mencatat ``train_seconds_total`` (waktu training semua sesi, termasuk sebelum resume)
-    dan ``sessions`` (rincian per sesi).
+    dan ``sessions`` (per sesi: rentang step, detik, nama GPU, VRAM total, dan VRAM puncak).
     """
     import torch
     from transformers import Trainer, TrainingArguments, set_seed
