@@ -70,4 +70,28 @@ corpus/ (metadata.csv, split.csv, annotation/*.csv, audio/*.wav)
 - Pemeriksaan data terakhir: `data/reports/data_check.md`
 - Pembagian data: `docs/data_split.md`
 - Model, preprocessing audio, versi library dan checkpoint: `docs/model.md`
-- Model hasil fine-tuning: TODO (link Drive / Hugging Face)
+- Model hasil fine-tuning: lihat bagian berikut.
+
+## Model hasil fine-tuning
+
+Model final: **`xlsr300m_e60`**, yaitu XLS-R 300M yang di-fine-tune 60 epoch (lr 3e-4, batch efektif 16,
+`mask_time_prob` 0,05). WER validation 0,4853, CER validation 0,1632. Konfigurasi lengkap ada di `config.json` run
+tersebut.
+
+| Isi | Link |
+|---|---|
+| Model final (`best/`: bobot ±1,2 GB + processor) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
+| Semua run eksperimen (`config.json`, `log_history.json`, `best/` tiap run) | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
+
+Memuat model final, misalnya di Colab:
+
+```python
+!gdown -q --folder 1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO -O best_xlsr300m_e60
+
+from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+processor = Wav2Vec2Processor.from_pretrained("best_xlsr300m_e60")
+model = Wav2Vec2ForCTC.from_pretrained("best_xlsr300m_e60").eval()
+```
+
+Folder `best_xlsr300m_e60` juga bisa langsung dipakai sebagai `model_dir` untuk `infer.load_trained` dan
+`train.evaluate_checkpoint`.
