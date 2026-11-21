@@ -121,6 +121,17 @@ def test_gpu_fields_on_cuda():
     assert (new["gpu"], new["vram_total_gb"], new["vram_peak_gb"]) == ("Fake GPU", 16.0, 12.5), new
 
 
+def test_summarize_runs_on_saved_logs():
+    """Ringkasan dari log run yang tersimpan di results/runs: model final di urutan teratas, run lama tanpa waktu."""
+    df = train.summarize_runs(ROOT / "results" / "runs")
+    assert len(df) == 10, df.exp_id.tolist()
+    top = df.iloc[0]
+    assert top.exp_id == "xlsr300m_e60" and round(top.wer, 4) == 0.4853 and top.epoch == 60, top
+    assert top.menit == 85 and top.gpu == "NVIDIA A100-SXM4-40GB", top
+    old = df.set_index("exp_id").loc["xlsr300m_baseline"]
+    assert old.menit is None or old.menit != old.menit, old  # run lama: waktu total tidak tercatat (None/NaN)
+
+
 def test_freeze_encoder_callback():
     from types import SimpleNamespace
 
@@ -148,6 +159,8 @@ if __name__ == "__main__":
     print("OK test_previous_sessions_from_old_checkpoint")
     test_gpu_fields_on_cuda()
     print("OK test_gpu_fields_on_cuda")
+    test_summarize_runs_on_saved_logs()
+    print("OK test_summarize_runs_on_saved_logs")
     test_freeze_encoder_callback()
     print("OK test_freeze_encoder_callback")
     test_train_and_resume()

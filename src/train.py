@@ -195,6 +195,39 @@ def evaluate_checkpoint(model_dir, paths: Paths, batch_size: int = 8, max_durati
     return {"n_segments": len(ds), **trainer.evaluate()}
 
 
+def summarize_runs(runs_dir) -> pd.DataFrame:
+    """Ringkasan semua run di ``runs_dir`` (folder berisi ``<exp_id>/config.json`` dan ``log_history.json``).
+
+    Satu baris per run: variabel konfigurasi utama, WER/CER validation terbaik dan step-nya, waktu training, GPU, dan
+    VRAM puncak. Diurutkan dari WER terbaik. ``menit`` memakai ``train_seconds_total`` (semua sesi); run yang dibuat
+    sebelum pencatatan waktu kumulatif tidak punya angka ini, jadi ``menit``, ``gpu``, dan ``vram_puncak_gb`` kosong.
+    """
+    rows = []
+    for run in sorted(Path(runs_dir).iterdir()):
+        log, cfg_file = run / "log_history.json", run / "config.json"
+        if not (log.exists() and cfg_file.exists()):
+            continue
+        out = json.loads(log.read_text())
+        ev = [x for x in out["log_history"] if "eval_wer" in x]
+        if not ev:
+            continue
+        b = min(ev, key=lambda x: x["eval_wer"])
+        cfg = ExperimentConfig.load(cfg_file)
+        sessions = out.get("sessions", [])
+        total = out.get("train_seconds_total")
+        rows.append({
+            "exp_id": run.name, "checkpoint": cfg.checkpoint.split("/")[-1], "lr": cfg.learning_rate,
+            "batch": f"{cfg.per_device_train_batch_size}x{cfg.gradient_accumulation_steps}",
+            "epoch": cfg.num_train_epochs, "mask_time_prob": cfg.mask_time_prob,
+            "best_step": b["step"], "wer": b["eval_wer"], "cer": b["eval_cer"],
+            "menit": round(total / 60) if total is not None else None,
+            "sesi": len(sessions) or None,
+            "gpu": ", ".join(sorted({s["gpu"] for s in sessions if s.get("gpu")})) or None,
+            "vram_puncak_gb": max((s["vram_peak_gb"] for s in sessions if s.get("vram_peak_gb")), default=None),
+        })
+    return pd.DataFrame(rows).sort_values("wer").reset_index(drop=True)
+
+
 def train(cfg: ExperimentConfig, paths: Paths):
     """Fine-tuning dengan ``Trainer``. Return path model terbaik (``<run>/best``, berisi model + processor).
 
