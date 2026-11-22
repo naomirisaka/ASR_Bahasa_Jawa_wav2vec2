@@ -19,3 +19,5 @@ accelerate==1.15.0
 gradio>=5.0
 sounddevice>=0.4.6
 pytest>=8.0
+
+ipykernel
