@@ -8,9 +8,12 @@ __pycache__/
 .venv/
 venv/
 .env
+.pytest_cache
 
 # OS / editor
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+best_xlsr300m_e60
