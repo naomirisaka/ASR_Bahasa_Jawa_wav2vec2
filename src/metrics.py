@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import MISSING, fields, is_dataclass
+import json
 from pathlib import Path
 from typing import Any, Iterable
+import warnings
 
 import jiwer
 import matplotlib.pyplot as plt
@@ -44,7 +46,7 @@ def _normalize_pairs(predictions: Iterable[Prediction]) -> pd.DataFrame:
             }
         )
     df = pd.DataFrame(rows, columns=["utt_id", "ref_raw", "hyp_raw", "ref", "hyp"])
-    # drop pairs with empty normalized reference (jiwer rejects empty references)
+    # drop pairs with empty normalized reference
     return df[df["ref"].str.len() > 0].reset_index(drop=True)
 
 
@@ -97,12 +99,15 @@ def _build_eval_result(exp_id: str, split: str, stats: dict[str, Any]) -> EvalRe
         "split": split,
         "wer": stats["wer"],
         "cer": stats["cer"],
+        "n_utts": stats["n_utterances"],
         "n_utterances": stats["n_utterances"],
         "n_segments": stats["n_utterances"],
         "count": stats["n_utterances"],
+        "n_ref_words": stats["n_words"],
         "n_words": stats["n_words"],
         "total_words": stats["n_words"],
         "ref_words": stats["n_words"],
+        "n_ref_chars": stats["n_chars"],
         "n_chars": stats["n_chars"],
         "total_chars": stats["n_chars"],
         "ref_chars": stats["n_chars"],
@@ -170,7 +175,6 @@ def per_utterance_table(predictions: list[Prediction], manifest: pd.DataFrame) -
     return df.merge(manifest[meta_cols], on="utt_id", how="left")
 
 
-# wer/cer corpus-level for each column such as speaker_id, dialect, etc
 def scores_by(predictions: list[Prediction], manifest: pd.DataFrame, column: str) -> pd.DataFrame:
     merged = per_utterance_table(predictions, manifest)
     if column not in merged.columns:
@@ -195,53 +199,131 @@ def scores_by(predictions: list[Prediction], manifest: pd.DataFrame, column: str
     return pd.DataFrame(rows).sort_values("wer", ascending=True).reset_index(drop=True)
 
 
-# compare wer/cer + avg + std dev experiments 
+def _best_val_from_log(run_dir: Path) -> dict[str, Any]:
+    info: dict[str, Any] = {
+        "checkpoint": "",
+        "best_epoch": np.nan,
+        "val_wer": np.nan,
+        "val_cer": np.nan,
+    }
+    cfg_path = run_dir / "config.json"
+    if cfg_path.is_file():
+        cfg_data = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if isinstance(cfg_data, dict):
+            info["checkpoint"] = str(cfg_data.get("checkpoint", "")).split("/")[-1]
+
+    log_path = run_dir / "log_history.json"
+    if log_path.is_file():
+        raw = json.loads(log_path.read_text(encoding="utf-8"))
+        if isinstance(raw, str):
+            raw = json.loads(raw)
+        if isinstance(raw, dict):
+            logs = raw.get("log_history", [raw])
+        elif isinstance(raw, list):
+            logs = raw
+        else:
+            logs = []
+
+        eval_logs = [
+            entry for entry in logs
+            if isinstance(entry, dict) and entry.get("eval_wer") is not None
+        ]
+        if eval_logs:
+            best = min(eval_logs, key=lambda x: float(x["eval_wer"]))
+            info["best_epoch"] = float(best.get("epoch", np.nan))
+            info["val_wer"] = float(best["eval_wer"])
+            info["val_cer"] = float(best.get("eval_cer", np.nan))
+    return info
+
+
+# compare validation logs across runs and test metrics for available checkpoints
 def compare_experiments(
     exp_predictions: dict[str, list[Prediction]],
     manifest: pd.DataFrame,
+    runs_dir: Path | None = None,
+    exp_ids: list[str] | None = None,
     unit_col: str = "speaker_id",
 ) -> pd.DataFrame:
+    ordered_ids = list(exp_ids) if exp_ids is not None else list(exp_predictions.keys())
+    if runs_dir is not None and runs_dir.is_dir():
+        for p in sorted(runs_dir.iterdir()):
+            if p.is_dir() and (p / "log_history.json").is_file() and p.name not in ordered_ids:
+                ordered_ids.append(p.name)
+
     rows = []
-    for exp_id, preds in exp_predictions.items():
-        merged = per_utterance_table(preds, manifest)
-        overall = _corpus_stats(merged["ref"].tolist(), merged["hyp"].tolist())
+    for exp_id in ordered_ids:
+        val_info = _best_val_from_log(runs_dir / exp_id) if runs_dir is not None else {
+            "checkpoint": "",
+            "best_epoch": np.nan,
+            "val_wer": np.nan,
+            "val_cer": np.nan,
+        }
 
-        unit_wers, unit_cers = [], []
-        if unit_col in merged.columns:
-            for _, grp in merged.groupby(unit_col):
-                u_stats = _corpus_stats(grp["ref"].tolist(), grp["hyp"].tolist())
-                unit_wers.append(u_stats["wer"])
-                unit_cers.append(u_stats["cer"])
+        row: dict[str, Any] = {
+            "exp_id": exp_id,
+            "checkpoint": val_info["checkpoint"],
+            "best_epoch": val_info["best_epoch"],
+            "val_wer": val_info["val_wer"],
+            "val_cer": val_info["val_cer"],
+            "test_wer": np.nan,
+            "test_cer": np.nan,
+            f"mean_{unit_col}_wer": np.nan,
+            f"std_{unit_col}_wer": np.nan,
+            f"mean_{unit_col}_cer": np.nan,
+            f"std_{unit_col}_cer": np.nan,
+            "sub": np.nan,
+            "del": np.nan,
+            "ins": np.nan,
+        }
 
-        rows.append(
-            {
-                "exp_id": exp_id,
-                "n_utterances": overall["n_utterances"],
-                "corpus_wer": overall["wer"],
-                "corpus_cer": overall["cer"],
-                f"mean_{unit_col}_wer": float(np.mean(unit_wers)) if unit_wers else np.nan,
-                f"std_{unit_col}_wer": float(np.std(unit_wers, ddof=1)) if len(unit_wers) > 1 else 0.0,
-                f"mean_{unit_col}_cer": float(np.mean(unit_cers)) if unit_cers else np.nan,
-                f"std_{unit_col}_cer": float(np.std(unit_cers, ddof=1)) if len(unit_cers) > 1 else 0.0,
-                "sub": overall["word_sub"],
-                "del": overall["word_del"],
-                "ins": overall["word_ins"],
-            }
-        )
-    return pd.DataFrame(rows).sort_values("corpus_wer", ascending=True).reset_index(drop=True)
+        preds = exp_predictions.get(exp_id)
+        if preds:
+            merged = per_utterance_table(preds, manifest)
+            overall = _corpus_stats(merged["ref"].tolist(), merged["hyp"].tolist())
+
+            unit_wers, unit_cers = [], []
+            if unit_col in merged.columns:
+                for _, grp in merged.groupby(unit_col):
+                    u_stats = _corpus_stats(grp["ref"].tolist(), grp["hyp"].tolist())
+                    unit_wers.append(u_stats["wer"])
+                    unit_cers.append(u_stats["cer"])
+
+            row.update(
+                {
+                    "test_wer": overall["wer"],
+                    "test_cer": overall["cer"],
+                    f"mean_{unit_col}_wer": float(np.mean(unit_wers)) if unit_wers else np.nan,
+                    f"std_{unit_col}_wer": float(np.std(unit_wers, ddof=1)) if len(unit_wers) > 1 else 0.0,
+                    f"mean_{unit_col}_cer": float(np.mean(unit_cers)) if unit_cers else np.nan,
+                    f"std_{unit_col}_cer": float(np.std(unit_cers, ddof=1)) if len(unit_cers) > 1 else 0.0,
+                    "sub": overall["word_sub"],
+                    "del": overall["word_del"],
+                    "ins": overall["word_ins"],
+                }
+            )
+        rows.append(row)
+
+    df = pd.DataFrame(rows)
+    if df.empty:
+        return df
+    return df.sort_values(["test_wer", "val_wer"], ascending=True, na_position="last").reset_index(drop=True)
 
 
-# compare w k3's 
+# compare test scores with partner group (K3)
 def compare_with_partner(
     k7_summary: pd.DataFrame,
     partner_rows: list[dict[str, Any]],
 ) -> pd.DataFrame:
-    k7_df = k7_summary[["exp_id", "corpus_wer", "corpus_cer"]].copy()
+    wer_col = "test_wer" if "test_wer" in k7_summary.columns else "corpus_wer"
+    cer_col = "test_cer" if "test_cer" in k7_summary.columns else "corpus_cer"
+
+    valid_k7 = k7_summary.dropna(subset=[wer_col])
+    k7_df = valid_k7[["exp_id", wer_col, cer_col]].copy()
     k7_df.insert(0, "kelompok", "K7 (wav2vec 2.0)")
-    k7_df = k7_df.rename(columns={"exp_id": "model", "corpus_wer": "wer", "corpus_cer": "cer"})
+    k7_df = k7_df.rename(columns={"exp_id": "model", wer_col: "wer", cer_col: "cer"})
 
     if not partner_rows:
-        return k7_df
+        return k7_df.reset_index(drop=True)
     k3_df = pd.DataFrame(partner_rows)
     return pd.concat([k7_df, k3_df], ignore_index=True).sort_values("wer", ascending=True).reset_index(drop=True)
 
@@ -256,15 +338,16 @@ def select_examples(per_utt: pd.DataFrame, n_each: int = 2) -> pd.DataFrame:
     mid = valid.iloc[mid_start : mid_start + n_each].assign(category="Medium")
     worst = valid.tail(n_each).assign(category="Difficult")
 
+    combined = pd.concat([best, mid, worst], ignore_index=True)
     cols = [
         c
-        for c in ["category", "utt_id", "path", "start", "end", "speaker_id", "dialect", "quality", "events", "ref", "hyp", "wer", "cer"]
-        if c in valid.columns
+        for c in ["category", "utt_id", "path", "start", "end", "speaker_id", "dialek", "dialect", "quality", "events", "ref", "hyp", "wer", "cer"]
+        if c in combined.columns
     ]
-    return pd.concat([best, mid, worst], ignore_index=True)[cols]
+    return combined[cols]
 
 
-# extract words frequently affected by subtitution, deletion, n insertions from all splits
+# extract frequent word-level substitutions, deletions, and insertions
 def frequent_word_errors(per_utt: pd.DataFrame, top_k: int = 15) -> dict[str, pd.DataFrame]:
     sub_counts: Counter[tuple[str, str]] = Counter()
     del_counts: Counter[str] = Counter()
@@ -296,7 +379,7 @@ def frequent_word_errors(per_utt: pd.DataFrame, top_k: int = 15) -> dict[str, pd
     }
 
 
-# compare error rate oov, rare words, n common words based on train data
+# compare error rates across OOV, rare, and common words from train set
 def rare_word_errors(
     per_utt: pd.DataFrame,
     train_manifest: pd.DataFrame,
@@ -346,12 +429,18 @@ def rare_word_errors(
     return pd.DataFrame(rows)
 
 
-# evaluate segment phenomena
+# evaluate spoken phenomena subsets
 def spoken_phenomena_scores(per_utt: pd.DataFrame) -> pd.DataFrame:
     df = per_utt.copy()
     has_hyphen = df["ref_raw"].str.contains(r"\b\w+-\w+\b", regex=True, na=False)
-    has_stutter = df["ref"].str.contains(r"\b(\w+)\s+\1\b", regex=True, na=False)
-    is_mixed = df["language"].astype(str).str.contains("Indonesia", case=False, na=False) if "language" in df.columns else pd.Series(False, index=df.index)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        has_stutter = df["ref"].str.contains(r"\b(\w+)\s+\1\b", regex=True, na=False)
+    is_mixed = (
+        df["language"].astype(str).str.contains("Indonesia", case=False, na=False)
+        if "language" in df.columns
+        else pd.Series(False, index=df.index)
+    )
 
     subsets = [
         ("All Test Segments", df),
@@ -391,7 +480,7 @@ def plot_error_analysis(
         axes[0, 0].set(title="WER & CER per Test Speaker", ylabel="Error Score", xlabel="")
         axes[0, 0].grid(axis="y", linestyle="--", alpha=0.4)
 
-    # dialecr
+    # dialect
     col2 = "dialek" if ("dialek" in per_utt.columns and per_utt["dialek"].nunique() > 1) else ("language" if "language" in per_utt.columns else None)
     if col2:
         cat_df = scores_by_df(per_utt, col2)
@@ -407,10 +496,9 @@ def plot_error_analysis(
         axes[1, 0].set(title=f"WER & CER per {col3.capitalize()}", ylabel="Error Score", xlabel="")
         axes[1, 0].grid(axis="y", linestyle="--", alpha=0.4)
 
-    # oov n rare words
     rare_df = rare_word_errors(per_utt, train_manifest)
     axes[1, 1].bar(rare_df["word_category"], rare_df["incorrect_proportion"], color="#7570b3")
-    axes[1, 1].set(title="Word Error Proportion: OOV vs Common Words", ylabel="Error Proportion(Sub + Del)", xlabel="")
+    axes[1, 1].set(title="Word Error Proportion: OOV vs Common Words", ylabel="Error Proportion (Sub + Del)", xlabel="")
     axes[1, 1].tick_params(axis="x", rotation=12)
     axes[1, 1].grid(axis="y", linestyle="--", alpha=0.4)
 
