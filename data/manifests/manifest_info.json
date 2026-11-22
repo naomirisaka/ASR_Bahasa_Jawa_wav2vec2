@@ -1,5 +1,5 @@
 {
-  "created": "2026-11-18",
+  "created": "2026-11-22",
   "corpus_commit": "859ae209039ab15b8a6824f8d20c92f5f1a016ba",
   "audio_root": "corpus/data (kolom path relatif terhadap folder ini)",
   "filters": {
@@ -20,10 +20,10 @@
       "speakers": 4
     },
     "test": {
-      "utterances": 373,
+      "utterances": 374,
       "hours": 0.685,
       "speakers": 4
     }
   },
-  "dropped": 1
+  "dropped": 0
 }

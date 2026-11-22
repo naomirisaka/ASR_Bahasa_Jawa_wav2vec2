@@ -1,6 +1,6 @@
 # Laporan Pemeriksaan Data
 
-Dibuat 2026-11-18 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
+Dibuat 2026-11-22 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
 
 ## Ringkasan per split
 
@@ -8,7 +8,7 @@ Dibuat 2026-11-18 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` 
 |---|---|---|---|---|---|---|
 | train | 12 | 200 | 852 | 1.91 | 8.1 | 23.8 |
 | val | 4 | 61 | 280 | 0.7 | 9.0 | 24.2 |
-| test | 4 | 66 | 373 | 0.68 | 6.6 | 16.8 |
+| test | 4 | 66 | 374 | 0.69 | 6.6 | 16.8 |
 
 ## Pemeriksaan file
 
@@ -61,11 +61,9 @@ Dibuat 2026-11-18 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` 
 
 ### Transkrip kosong: OK
 
-## Segmen yang dibuang (1)
+## Segmen yang dibuang (0)
 
-| utt_id | path | start | end | duration | text | reason |
-|---|---|---|---|---|---|---|
-| K7_S01_T07_002_s009 | audio/K7/S01/S01_T07_002.wav | 51.98 | 52.12 | 0.14 | amarga saka kebanjiran iki cukup parah | segmen < 0.5 s |
+_Tidak ada._
 
 ## Segmen yang perlu dicek manual (10)
 

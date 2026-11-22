@@ -1,7 +1,7 @@
 split,speaker_id,kelompok,gender,dialek,segmen,menit
 test,K3_S01,K3,M,Arekan,113,11.6
 test,K3_S06,K3,F,Mataraman,66,7.2
-test,K7_S01,K7,F,Surakarta-Yogyakarta,111,10.6
+test,K7_S01,K7,F,Surakarta-Yogyakarta,112,10.6
 test,K7_S02,K7,M,Surakarta-Yogyakarta,83,11.8
 train,K3_S03,K3,M,Arekan,56,9.2
 train,K3_S04,K3,M,Semarangan,66,9.8
