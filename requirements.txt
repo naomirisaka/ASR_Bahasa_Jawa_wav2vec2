@@ -5,6 +5,7 @@ soundfile>=0.12.1
 librosa>=0.10.2
 matplotlib>=3.8
 jiwer==4.0.0
+gdown>=5.2
 
 # Model dan training. Versi persis = lingkungan training Colab.
 # torch sengaja tidak dikunci persis: build-nya terikat versi CUDA tiap lingkungan, jadi
@@ -13,3 +14,8 @@ torch>=2.2
 transformers==5.22.1
 datasets==4.8.5
 accelerate==1.15.0
+
+# Demo dan testing
+gradio>=5.0
+sounddevice>=0.4.6
+pytest>=8.0
