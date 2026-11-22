@@ -14,7 +14,7 @@ import soundfile as sf
 import gradio as gr
 import infer
 
-DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "best_xlsr300m_e60"
+DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "results" / "runs" / "xlsr300m_e60" / "best"
 MIC_SR = 16000
 MIN_REC_S = 0.3
 QUIET_PEAK = 0.01
@@ -193,7 +193,7 @@ def launch_web(model, processor) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default=str(DEFAULT_MODEL), help="folder model terlatih (default: best_xlsr300m_e60 di root repo)")
+    ap.add_argument("--model", default=str(DEFAULT_MODEL), help="folder model terlatih (default: results/runs/xlsr300m_e60/best)")
     ap.add_argument("--web", action="store_true", help="antarmuka web Gradio, bukan terminal")
     args = ap.parse_args()
 

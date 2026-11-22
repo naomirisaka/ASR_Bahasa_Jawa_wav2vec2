@@ -16,4 +16,4 @@ Thumbs.db
 .vscode/
 .idea/
 
-best_xlsr300m_e60
+results/runs/xlsr300m_e60
