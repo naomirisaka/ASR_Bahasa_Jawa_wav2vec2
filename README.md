@@ -29,7 +29,6 @@ tersimpan ke file. Di Colab atau Kaggle, pakai sel pertama notebook untuk clone 
 ```
 ├── main.ipynb          alur utama dari data sampai demo
 ├── colab_train.ipynb   training di Google Colab
-├── best_xlsr300m_e60/  model final hasil unduh (tidak di-commit)
 ├── corpus/             korpus bersama K7 dan K3 (read-only)
 ├── src/
 │   ├── structs.py
@@ -78,25 +77,7 @@ WER validation 0,4853 dan CER validation 0,1632.
 | Model final (`best/`) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
 | Semua run eksperimen | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
 
-Notebook mengunduh model final otomatis ke `best_xlsr300m_e60/` bila folder itu belum ada.
-
-```python
-from pathlib import Path
-import gdown
-from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
-
-MODEL_DIR = Path("best_xlsr300m_e60")
-
-if (MODEL_DIR / "model.safetensors").is_file():
-    print("Model sudah ada, unduhan dilewati.")
-else:
-    gdown.download_folder(id="1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO", output=str(MODEL_DIR), quiet=True)
-
-processor = Wav2Vec2Processor.from_pretrained(MODEL_DIR)
-model = Wav2Vec2ForCTC.from_pretrained(MODEL_DIR).eval()
-```
-
-Kalau unduhan Drive ditolak karena batas kuota, unduh folder dari link di atas secara manual dan taruh di root repo.
+Notebook mengunduh model final otomatis ke `results/runs/xlsr300m_e60/best/` bila folder itu belum ada.
 
 ## Demo
 
