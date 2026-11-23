@@ -23,9 +23,14 @@ from structs import TARGET_SR, ExperimentConfig, Paths, Utterance
 from text import normalize
 
 
-def prepare_dataset(df: pd.DataFrame, paths: Paths, processor, cfg: ExperimentConfig):
-    """Manifest -> dataset ``{"input_values", "labels"}``. Segmen lebih panjang dari ``cfg.max_duration_s`` dibuang."""
+def prepare_dataset(df: pd.DataFrame, paths: Paths, processor, cfg: ExperimentConfig, spelling_map: dict | None = None):
+    """Manifest -> dataset ``{"input_values", "labels"}``. Segmen lebih panjang dari ``cfg.max_duration_s`` dibuang.
+    ``spelling_map`` (``spelling.load_map``): label memakai ejaan K7."""
     df = df[df.duration <= cfg.max_duration_s]
+    if spelling_map:
+        import spelling
+
+        df = df.assign(text_norm=df.text_norm.map(lambda t: spelling.harmonize(t, spelling_map)))
     ds = data.to_hf_dataset(df, paths)
 
     def encode(row):
@@ -37,8 +42,36 @@ def prepare_dataset(df: pd.DataFrame, paths: Paths, processor, cfg: ExperimentCo
     return ds.map(encode, remove_columns=ds.column_names)
 
 
-def make_compute_metrics(processor):
+class SpeedPerturb:
+    """Speed perturbation (Ko dkk., 2015, "Audio Augmentation for Speech Recognition", Interspeech): setiap kali sampel
+    training diambil, audio dipercepat/diperlambat dengan faktor acak dari ``rates`` (mis. 0,9 / 1,0 / 1,1) lewat
+    resampling, sehingga tempo dan nada ikut berubah. Label tetap. Hanya untuk training, validation memakai audio asli.
+
+    Dibungkus di atas dataset hasil ``prepare_dataset``; ``input_values`` sudah z-normalisasi, dan resampling hampir
+    tidak mengubah rata-rata dan varians sinyal.
+    """
+
+    def __init__(self, ds, rates):
+        self.ds, self.rates = ds, list(rates)
+
+    def __len__(self):
+        return len(self.ds)
+
+    def __getitem__(self, i):
+        import random
+
+        import librosa
+
+        item, rate = self.ds[i], random.choice(self.rates)  # random di-seed oleh set_seed Trainer
+        if rate == 1.0:
+            return item
+        x = np.asarray(item["input_values"], dtype=np.float32)  # faktor r: durasi menjadi 1/r kali
+        return {**item, "input_values": librosa.resample(x, orig_sr=TARGET_SR * rate, target_sr=TARGET_SR)}
+
+
+def make_compute_metrics(processor, spelling_map: dict | None = None):
     """WER/CER corpus-level (jiwer) atas teks yang dinormalisasi, aturan sama dengan KESEPAKATAN poin 3-4.
+    ``spelling_map``: prediksi juga disamakan ke ejaan K7 (referensi sudah, lewat label ``prepare_dataset``).
 
     shortcut: dihitung langsung dengan jiwer, belum lewat metrics.corpus_scores (Nao belum selesai);
     ganti ke metrics.corpus_scores bila sudah ada supaya angka validation = angka evaluasi akhir.
@@ -48,6 +81,10 @@ def make_compute_metrics(processor):
     def compute(pred) -> dict:
         label_ids = np.where(pred.label_ids == -100, processor.tokenizer.pad_token_id, pred.label_ids)
         hyps = [normalize(t) for t in processor.batch_decode(np.argmax(pred.predictions, axis=-1))]
+        if spelling_map:
+            import spelling
+
+            hyps = [spelling.harmonize(h, spelling_map) for h in hyps]
         refs = [normalize(t) for t in processor.batch_decode(label_ids, group_tokens=False)]
         pairs = [(r, h) for r, h in zip(refs, hyps) if r]  # jiwer menolak referensi kosong
         refs, hyps = zip(*pairs)
@@ -171,7 +208,7 @@ def freeze_encoder_callback(model, steps: int):
 
 
 def evaluate_checkpoint(model_dir, paths: Paths, batch_size: int = 8, max_duration_s: float = 20.0,
-                        limit: int | None = None) -> dict:
+                        limit: int | None = None, spelling_map: dict | None = None) -> dict:
     """WER/CER validation model hasil fine-tuning (folder ``best/``), dihitung dengan cara yang sama seperti saat training.
 
     Dipakai untuk memastikan model yang tersimpan utuh dan bisa dimuat ulang: hasilnya harus sama dengan ``eval_wer``
@@ -187,11 +224,11 @@ def evaluate_checkpoint(model_dir, paths: Paths, batch_size: int = 8, max_durati
     net = Wav2Vec2ForCTC.from_pretrained(model_dir)
     df = data.load_manifest(paths, "val")
     ds = prepare_dataset(df.head(limit) if limit else df, paths, processor,
-                         ExperimentConfig(exp_id="eval", max_duration_s=max_duration_s))
+                         ExperimentConfig(exp_id="eval", max_duration_s=max_duration_s), spelling_map)
     args = TrainingArguments(output_dir=tempfile.mkdtemp(), per_device_eval_batch_size=batch_size,
                              fp16=torch.cuda.is_available(), report_to="none")  # fp16 seperti evaluasi saat training
     trainer = Trainer(model=net, args=args, eval_dataset=ds, data_collator=model.DataCollatorCTCWithPadding(processor),
-                      compute_metrics=make_compute_metrics(processor), processing_class=processor)
+                      compute_metrics=make_compute_metrics(processor, spelling_map), processing_class=processor)
     return {"n_segments": len(ds), **trainer.evaluate()}
 
 
@@ -219,6 +256,7 @@ def summarize_runs(runs_dir) -> pd.DataFrame:
             "exp_id": run.name, "checkpoint": cfg.checkpoint.split("/")[-1], "lr": cfg.learning_rate,
             "batch": f"{cfg.per_device_train_batch_size}x{cfg.gradient_accumulation_steps}",
             "epoch": cfg.num_train_epochs, "mask_time_prob": cfg.mask_time_prob,
+            "ejaan_k7": bool(cfg.extra.get("spelling_map")),  # True: WER dihitung dengan ejaan disamakan
             "best_step": b["step"], "wer": b["eval_wer"], "cer": b["eval_cer"],
             "menit": round(total / 60) if total is not None else None,
             "sesi": len(sessions) or None,
@@ -235,7 +273,9 @@ def train(cfg: ExperimentConfig, paths: Paths):
     lagi dengan ``cfg`` yang SAMA dan training dilanjutkan dari checkpoint terakhir.
     ``cfg.extra["limit"] = N`` memakai N segmen pertama saja (smoke test). ``cfg.extra["gradient_checkpointing"]`` = True
     bila VRAM kurang. ``cfg.extra["freeze_transformer_steps"] = N`` melatih ``lm_head`` saja selama N step pertama
-    (untuk wav2vec2-base yang macet di keluaran blank).
+    (untuk wav2vec2-base yang macet di keluaran blank). ``cfg.extra["speed_perturb"] = [0.9, 1.0, 1.1]`` mengaktifkan
+    ``SpeedPerturb`` pada data training. ``cfg.extra["spelling_map"] = spelling.MAP_FILE`` menyamakan ejaan label
+    training DAN skoring validation ke ejaan K7 (WER-nya tidak sebanding dengan run tanpa penyamaan).
     ``<run>/log_history.json`` mencatat ``train_seconds_total`` (waktu training semua sesi, termasuk sebelum resume)
     dan ``sessions`` (per sesi: rentang step, detik, nama GPU, VRAM total, dan VRAM puncak).
     """
@@ -250,7 +290,15 @@ def train(cfg: ExperimentConfig, paths: Paths):
     processor = model.build_processor(paths, cfg.checkpoint)
     limit = cfg.extra.get("limit")
     sets = {s: data.load_manifest(paths, s) for s in ("train", "val")}  # test TIDAK dipakai di sini
-    train_ds, val_ds = (prepare_dataset(df.head(limit) if limit else df, paths, processor, cfg) for df in sets.values())
+    spelling_map = None
+    if cfg.extra.get("spelling_map"):  # path relatif root repo, mis. spelling.MAP_FILE
+        import spelling
+
+        spelling_map = spelling.load_map(paths.root / cfg.extra["spelling_map"])
+    train_ds, val_ds = (prepare_dataset(df.head(limit) if limit else df, paths, processor, cfg, spelling_map)
+                        for df in sets.values())
+    if cfg.extra.get("speed_perturb"):
+        train_ds = SpeedPerturb(train_ds, cfg.extra["speed_perturb"])
 
     batch = cfg.per_device_train_batch_size
     total_steps = math.ceil(len(train_ds) / (batch * cfg.gradient_accumulation_steps)) * cfg.num_train_epochs
@@ -282,7 +330,7 @@ def train(cfg: ExperimentConfig, paths: Paths):
     trainer = Trainer(
         model=net, args=args, train_dataset=train_ds, eval_dataset=val_ds,
         data_collator=model.DataCollatorCTCWithPadding(processor),
-        compute_metrics=make_compute_metrics(processor), processing_class=processor,
+        compute_metrics=make_compute_metrics(processor, spelling_map), processing_class=processor,
         callbacks=callbacks,
     )
     t0 = time.time()

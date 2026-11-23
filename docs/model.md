@@ -169,7 +169,11 @@ ditetapkan Anggota 3 (Bab 5.5, 6, Lampiran D).
   `audio.resample`) sebelum masuk processor.
 - `attention_mask` hanya dikirim untuk XLS-R. Untuk wav2vec2-base, batch cukup di-pad nol, sesuai cara model itu
   di-pretrain. Processor yang tersimpan bersama checkpoint fine-tuning sudah membawa pengaturan ini.
-- Beam search dengan model bahasa n-gram (mis. `pyctcdecode` + KenLM) menjadi opsi pengembangan (Anggota 5).
+- **Beam search + model bahasa n-gram** (`src/lm.py`, `colab_train.ipynb` Bagian 8A): pyctcdecode 0.5.0 [Kensho,
+  github.com/kensho-technologies/pyctcdecode] dengan n-gram KenLM [Heafield 2011, github.com/kpu/kenlm] yang dilatih
+  `lmplz` (modified Kneser-Ney) dari transkrip training saja, opsional ditambah Wikipedia bahasa Jawa. Skor beam =
+  log P_ctc + alpha·log P_lm + beta·jumlah kata. Pilihan LM, alpha, dan beta ditentukan dengan WER validation; test
+  dievaluasi sekali. Alur mengikuti von Platen (2022), huggingface.co/blog/wav2vec2-with-ngram. Hasil: TODO setelah run.
 
 ---
 

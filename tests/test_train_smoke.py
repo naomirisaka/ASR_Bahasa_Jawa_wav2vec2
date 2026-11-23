@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "src"))
 import torch  # noqa: E402
 from transformers import Wav2Vec2Processor  # noqa: E402
 
+import spelling  # noqa: E402
 import train  # noqa: E402
 from structs import ExperimentConfig, Paths  # noqa: E402
 from test_audio_model import _tiny_checkpoint  # noqa: E402
@@ -25,7 +26,9 @@ def test_train_and_resume():
     with tempfile.TemporaryDirectory() as d:
         cfg = ExperimentConfig(exp_id="_smoke_test", checkpoint=_tiny_checkpoint(d, True), num_train_epochs=2,
                                per_device_train_batch_size=2, gradient_accumulation_steps=1, fp16=False,
-                               eval_steps=4, save_total_limit=2, extra={"limit": 12, "freeze_transformer_steps": 2})
+                               eval_steps=4, save_total_limit=2, extra={"limit": 12, "freeze_transformer_steps": 2,
+                                                       "speed_perturb": [0.9, 1.0, 1.1],
+                                                       "spelling_map": spelling.MAP_FILE})
         run = paths.run_dir(cfg.exp_id)
         shutil.rmtree(run, ignore_errors=True)
         try:
@@ -44,7 +47,8 @@ def test_train_and_resume():
             assert (Path(ckpt) / train.TIME_FILE).exists(), "riwayat waktu tidak ikut tersimpan di checkpoint"
 
             # model di best/ bisa dimuat ulang dan memberi WER validation yang sama dengan yang terbaik di log
-            ev = train.evaluate_checkpoint(best, paths, batch_size=2, limit=12)
+            ev = train.evaluate_checkpoint(best, paths, batch_size=2, limit=12,
+                                           spelling_map=spelling.load_map(ROOT / spelling.MAP_FILE))
             best_wer = min(x["eval_wer"] for x in log if "eval_wer" in x)
             assert abs(ev["eval_wer"] - best_wer) < 1e-6, (ev["eval_wer"], best_wer)
             assert ev["n_segments"] == 12

@@ -24,7 +24,8 @@ def _to_float32(wav: np.ndarray) -> np.ndarray:
         wav = wav / float(np.iinfo(wav.dtype).max)
     return wav.astype(np.float32)
 
-def _decode(wavs: list[np.ndarray], model, processor) -> list[str]:
+def _log_probs(wavs: list[np.ndarray], model, processor) -> list[np.ndarray]:
+    """Log-probabilitas token per frame (frame x vocab) tiap audio, tanpa frame padding."""
     wavs = [np.pad(w, (0, max(0, MIN_SAMPLES - len(w)))) for w in wavs]
     inputs = processor(wavs, sampling_rate=TARGET_SR, return_tensors="pt", padding=True)
     dev = next(model.parameters()).device
@@ -32,22 +33,39 @@ def _decode(wavs: list[np.ndarray], model, processor) -> list[str]:
     with torch.inference_mode():
         logits = model(inputs["input_values"].to(dev), **kwargs).logits
     n_frames = model._get_feat_extract_output_lengths(torch.tensor([len(w) for w in wavs])).tolist()
-    ids = logits.argmax(dim=-1).cpu()
-    return [t.strip() for t in processor.batch_decode([row[:n].tolist() for row, n in zip(ids, n_frames)])]
+    lp = torch.log_softmax(logits.float(), dim=-1).cpu().numpy()
+    return [lp[i, :n] for i, n in enumerate(n_frames)]
 
-def transcribe(wav: np.ndarray, sr: int, model, processor) -> str:
+def _decode(wavs: list[np.ndarray], model, processor, decoder=None) -> list[str]:
+    """Greedy CTC (argmax per frame), atau beam search ``decoder`` dari ``lm.build_decoder`` bila diberikan."""
+    lps = _log_probs(wavs, model, processor)
+    if decoder is not None:
+        return [decoder.decode(lp).strip() for lp in lps]
+    return [t.strip() for t in processor.batch_decode([lp.argmax(-1).tolist() for lp in lps])]
+
+def transcribe(wav: np.ndarray, sr: int, model, processor, decoder=None) -> str:
     wav = audio.to_mono(_to_float32(wav))
     if wav.size == 0:
         return ""
     wav = audio.resample(wav, int(sr), TARGET_SR)
-    return _decode([wav], model, processor)[0]
+    return _decode([wav], model, processor, decoder)[0]
 
-def predict_manifest(df: pd.DataFrame, paths: Paths, model, processor, batch_size: int = 8) -> list[Prediction]:
+def predict_log_probs(df: pd.DataFrame, paths: Paths, model, processor, batch_size: int = 8) -> list[np.ndarray]:
+    """Log-probabilitas tiap segmen manifest (urutan sama). Dihitung sekali, lalu dipakai ulang untuk mencoba banyak
+    bobot LM (``lm.tune``) tanpa menjalankan model lagi."""
+    utts = list(data.iter_utterances(df))
+    out: list[np.ndarray] = []
+    for i in range(0, len(utts), batch_size):
+        out += _log_probs([audio.load_segment(u, paths) for u in utts[i:i + batch_size]], model, processor)
+    return out
+
+def predict_manifest(df: pd.DataFrame, paths: Paths, model, processor, batch_size: int = 8,
+                     decoder=None) -> list[Prediction]:
     utts = list(data.iter_utterances(df))
     preds: list[Prediction] = []
     for i in range(0, len(utts), batch_size):
         chunk = utts[i:i + batch_size]
         wavs = [audio.load_segment(u, paths) for u in chunk]
         preds += [Prediction(utt_id=u.utt_id, reference=u.text, hypothesis=h)
-                  for u, h in zip(chunk, _decode(wavs, model, processor))]
+                  for u, h in zip(chunk, _decode(wavs, model, processor, decoder))]
     return preds
