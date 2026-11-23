@@ -39,8 +39,21 @@ REJECTED = {  # kandidat otomatis yang sebenarnya kata berbeda
     ("jogo", "jago"): "jogo = jaga, jago = jagoan/ayam jantan",
     ("dota", "data"): "Dota = nama permainan",
 }
-MANUAL = {  # tidak tertangkap aturan o->a / d->dh
+MANUAL = {  # tidak tertangkap aturan o->a / d->dh; dipilih dari kandidat longgar (K7 >= 1x), kata dialek/leksikal tidak dimasukkan
     ("kui", "kuwi"): "K7 menulis kuwi (202x) jauh lebih sering daripada kui (31x)",
+    # o -> a, bentuk a ada di K7 (hanya 1x sehingga lolos aturan otomatis)
+    ("tuwoku", "tuwaku"): "o->a", ("kenopo", "kenapa"): "o->a", ("boso", "basa"): "o->a",
+    ("menungso", "menungsa"): "o->a", ("dowo", "dawa"): "o->a", ("sengojo", "sengaja"): "o->a",
+    ("singaja", "sengaja"): "i->e (salah eja)", ("mugo", "muga"): "o->a",
+    # o -> a, bentuk a hanya ada di K3 sendiri (K3 tidak konsisten: budaya 15x vs budoyo 4x)
+    ("budoyo", "budaya"): "o->a; K3 sendiri lebih sering menulis budaya", ("ngeroso", "ngerasa"): "o->a",
+    # d -> dh
+    ("medok", "medhok"): "d->dh", ("padet", "padhet"): "d->dh",
+    # konsonan ganda dan huruf yang dipanjangkan (ejaan, bukan ucapan lain)
+    ("pokokke", "pokoke"): "konsonan ganda", ("ketokke", "ketoke"): "konsonan ganda", ("akhhire", "akhire"): "salah ketik",
+    ("yaa", "ya"): "huruf dipanjangkan", ("kuwii", "kuwi"): "huruf dipanjangkan", ("okee", "oke"): "huruf dipanjangkan",
+    ("eeh", "eh"): "huruf dipanjangkan", ("eehh", "eh"): "huruf dipanjangkan", ("aah", "ah"): "huruf dipanjangkan",
+    ("ambee", "ambe"): "huruf dipanjangkan",
 }
 
 
