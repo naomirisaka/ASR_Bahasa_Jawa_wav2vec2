@@ -181,14 +181,18 @@ ditetapkan Anggota 3 (Bab 5.5, 6, Lampiran D).
   |---|---|---|---|
   | `xlsr300m_e60` | 0,4924 | 0,4385 | transkrip training, 2-gram (0,7; 0,0) |
   | `xlsr300m_e60_sp` (speed perturbation) | 0,4806 | 0,4195 | transkrip training, 3-gram (0,5; 1,0) |
-  | `xlsr1b_lr1e4` (XLS-R 1B) | 0,4178 | **0,3685** (CER 0,1273) | transkrip training + Wikipedia jv, 3-gram (0,5; −1,0) |
+  | `xlsr1b_lr1e4` (XLS-R 1B) | 0,4178 | **0,3682** (CER 0,1271) | transkrip training, 3-gram (0,3; −1,0) |
+  | `xlsr1b_lr1e4_sp` (1B + speed perturbation) | 0,4241 | 0,3752 (CER 0,1325) | transkrip training, 2-gram (0,5; −1,0) |
 
-  Untuk `xlsr1b_lr1e4`, LM dengan Wikipedia (`wikimedia/wikipedia`, subset `20231101.jv`, 465.682 kalimat termasuk
-  852 kalimat training) hanya lebih baik sekitar 0,5 poin WER validation daripada LM dari transkrip training saja
-  (0,3856 vs 0,3902). **WER test untuk LM dari transkrip training saja pada model ini belum diukur.** Teks Wikipedia
-  adalah data di luar korpus kelompok, jadi laporkan hasil utama dengan LM dari transkrip training saja bila spek atau
-  asisten tidak menyetujui data eksternal. Angka greedy `xlsr300m_e60` berbeda tipis antar GPU (0,4924 L4, 0,4926 dan
-  0,4928 A100) karena numerik. Model 1B memakai A100 80 GB (VRAM puncak 38,99 GB).
+  Model 1B memakai A100 (VRAM puncak 38,99 GB, muat di A100 40 GB). `xlsr1b_lr1e4_sp` lebih baik di validation
+  (0,3842 vs 0,3896 dengan LM) tetapi lebih buruk di test; selisihnya kecil dan arahnya berbalik, jadi speed
+  perturbation tidak memberi keuntungan yang jelas pada 1B.
+
+  LM dengan tambahan Wikipedia bahasa Jawa (`wikimedia/wikipedia`, subset `20231101.jv`, 465.682 kalimat termasuk
+  852 kalimat training) diuji sebagai pembanding: test 0,3685 untuk `xlsr1b_lr1e4` dan 0,3720 untuk
+  `xlsr1b_lr1e4_sp`. Untuk `xlsr1b_lr1e4`, hasilnya tidak lebih baik daripada LM dari transkrip training saja
+  (0,3682), jadi hasil utama memakai LM dari transkrip training saja dan tidak memerlukan data di luar korpus
+  kelompok. Angka greedy `xlsr300m_e60` berbeda tipis antar GPU (0,4924 L4, 0,4926 dan 0,4928 A100) karena numerik.
 
 ---
 
