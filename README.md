@@ -1,7 +1,7 @@
 # ASR Bahasa Jawa dengan wav2vec 2.0
 ## Pembangunan Sistem Pengenal Ucapan Bahasa Daerah Indonesia
 Proyek ini melakukan fine-tuning wav2vec 2.0 dengan CTC pada korpus bahasa Jawa gabungan K7 dan K3 (20 penutur, ±3,3 jam). 
-Model utama XLS-R 300M, pembandingnya wav2vec2-base.
+Model final XLS-R 1B dengan beam search + model bahasa n-gram; pembandingnya XLS-R 300M dan wav2vec2-base.
 
 Kelompok 7
 | Nama | NIM |
@@ -69,19 +69,31 @@ Satu segmen adalah potongan `start` sampai `end` dari annotation. Kolom `path` d
 
 ## Model final
 
-`xlsr300m_e60` adalah XLS-R 300M yang di-fine-tune 60 epoch (lr 3e-4, batch efektif 16, `mask_time_prob` 0,05).
-WER validation 0,4853 dan CER validation 0,1632.
+`xlsr1b_lr1e4` adalah XLS-R 1B yang di-fine-tune 30 epoch (lr 1e-4, batch efektif 16, `mask_time_prob` 0,05),
+di-decode dengan beam search dan model bahasa 3-gram (KenLM) dari transkrip training saja (alpha 0,3, beta −1,0).
+
+| | WER test | CER test |
+|---|---|---|
+| greedy (tanpa LM) | 0,4178 | 0,1348 |
+| beam search + LM (hasil akhir) | **0,3682** | 0,1271 |
+
+Pembanding: `xlsr300m_e60` (XLS-R 300M, 60 epoch) 0,4928 greedy dan 0,4385 dengan LM. Rincian ada di `docs/model.md`.
 
 | Isi | Link |
 |---|---|
-| Model final (`best/`) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
+| Model final 1B (`best/`, 3,85 GB) | https://drive.google.com/drive/folders/1rDlaU4IBZ22TgkT0N3U0mJqkq1M2ywBz |
+| Model bahasa (`train_3gram.arpa`, 0,8 MB) | https://drive.google.com/file/d/1E61upSjc4nG9wBHX37BG0QE6QNyTzs1L/view |
+| Model 300M (`best/`, 1,26 GB, lebih ringan) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
 | Semua run eksperimen | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
 
-Notebook mengunduh model final otomatis ke `results/runs/xlsr300m_e60/best/` bila folder itu belum ada.
+Folder `best/` dan file LM tidak ada di GitHub. Di Colab, `main.ipynb` memakai folder Drive `asr_jawa/outputs/`
+(`outputs/runs/xlsr1b_lr1e4/best` dan `outputs/lm/train_3gram.arpa`) tanpa mengunduh ulang. Di komputer lokal, salin
+kedua item itu ke path yang sama di root repo. Model 1B butuh RAM besar, jadi Colab lebih praktis.
 
 ## Demo
 
-Pastikan folder `best_xlsr300m_e60/` ada di root repo, lalu jalankan.
+Secara default demo memakai model 300M di `results/runs/xlsr300m_e60/best` (unduh dari tabel di atas), dengan decoding greedy.
+Beam search + LM dan model 1B dipakai di `main.ipynb` Bagian 6 dan 8.
 
 ```bash
 python src/demo.py
