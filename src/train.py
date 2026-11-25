@@ -69,6 +69,11 @@ class SpeedPerturb:
         return {**item, "input_values": librosa.resample(x, orig_sr=TARGET_SR * rate, target_sr=TARGET_SR)}
 
 
+def official_labels(df: pd.DataFrame) -> pd.DataFrame:
+    """Label validation = referensi skor resmi (``normalize``). Disfluency hanya dibuang dari label TRAINING."""
+    return df.assign(text_norm=df.text.map(normalize))
+
+
 def make_compute_metrics(processor, spelling_map: dict | None = None):
     """WER/CER corpus-level (jiwer) atas teks yang dinormalisasi, aturan sama dengan KESEPAKATAN poin 3-4.
     ``spelling_map``: prediksi juga disamakan ke ejaan K7 (referensi sudah, lewat label ``prepare_dataset``).
@@ -222,7 +227,7 @@ def evaluate_checkpoint(model_dir, paths: Paths, batch_size: int = 8, max_durati
 
     processor = Wav2Vec2Processor.from_pretrained(model_dir)
     net = Wav2Vec2ForCTC.from_pretrained(model_dir)
-    df = data.load_manifest(paths, "val")
+    df = official_labels(data.load_manifest(paths, "val"))
     ds = prepare_dataset(df.head(limit) if limit else df, paths, processor,
                          ExperimentConfig(exp_id="eval", max_duration_s=max_duration_s), spelling_map)
     args = TrainingArguments(output_dir=tempfile.mkdtemp(), per_device_eval_batch_size=batch_size,
@@ -290,6 +295,7 @@ def train(cfg: ExperimentConfig, paths: Paths):
     processor = model.build_processor(paths, cfg.checkpoint)
     limit = cfg.extra.get("limit")
     sets = {s: data.load_manifest(paths, s) for s in ("train", "val")}  # test TIDAK dipakai di sini
+    sets["val"] = official_labels(sets["val"])
     spelling_map = None
     if cfg.extra.get("spelling_map"):  # path relatif root repo, mis. spelling.MAP_FILE
         import spelling

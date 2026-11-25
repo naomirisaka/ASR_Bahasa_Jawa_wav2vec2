@@ -1,5 +1,8 @@
 """Penyamaan ejaan K3 ke ejaan K7 (eksperimen pembanding, BUKAN aturan skoring bersama).
 
+ARSIP: sejak korpus ``264ae59`` ejaan K3 sudah disamakan di sumbernya (``corpus/lexicon``). Modul dan
+``data/spelling_k3_to_k7.csv`` disimpan hanya untuk run lama ``xlsr300m_e60_ejaan``; jangan bangun ulang kamusnya.
+
 K3 umumnya menulis sesuai bunyi (``opo``, ``iso``, ``koyo``, ``dewe``), K7 memakai ejaan Latin Jawa baku yang sudah
 divalidasi penutur asli (``apa``, ``isa``, ``kaya``, ``dhewe``). Akibatnya kata yang sama punya dua ejaan di data, dan
 model dihukum walau ucapannya benar. Modul ini membuat kamus ejaan K3 -> K7 lalu menerapkannya ke target training
