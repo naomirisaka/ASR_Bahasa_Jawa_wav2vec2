@@ -19,7 +19,7 @@ import pandas as pd
 import soundfile as sf
 
 from structs import TARGET_SR, Paths, Utterance
-from text import normalize
+from text import normalize_for_training
 
 SPLITS = ("train", "val", "test")
 
@@ -158,7 +158,7 @@ def build_utterances(paths: Paths, meta: pd.DataFrame | None = None, ann: pd.Dat
     over = (df["end"] > df["actual_duration"]) & (df["end"] <= df["actual_duration"] + END_TOLERANCE_S)
     df.loc[over, "end"] = df.loc[over, "actual_duration"]
     df["duration"] = (df["end"] - df["start"]).round(3)
-    df["text_norm"] = df["text"].map(normalize)
+    df["text_norm"] = df["text"].map(normalize_for_training)  # label training; skoring memakai text.normalize(text)
     n_labels = df["text_norm"].str.len()
     n_frames = (df["duration"] * CTC_FRAMES_PER_S).astype(int)
 
@@ -199,7 +199,7 @@ def save_manifests(manifest: pd.DataFrame, paths: Paths, dropped: pd.DataFrame |
         "audio_root": "corpus/data (kolom path relatif terhadap folder ini)",
         "filters": {"min_segment_s": MIN_SEGMENT_S, "end_tolerance_s": END_TOLERANCE_S,
                     "ctc_frames_per_s": CTC_FRAMES_PER_S},
-        "text_norm": "text.normalize (KESEPAKATAN poin 3 + hapus penanda [..] + lebur diakritik)",
+        "text_norm": "text.normalize_for_training: KESEPAKATAN poin 3 + hapus penanda [..] + lebur diakritik + buang disfluency (label training saja; skoring memakai text.normalize pada kolom text)",
         "counts": {s: {"utterances": int((manifest["split"] == s).sum()),
                        "hours": round(float(manifest.loc[manifest["split"] == s, "duration"].sum()) / 3600, 3),
                        "speakers": int(manifest.loc[manifest["split"] == s, "speaker_id"].nunique())}

@@ -1,6 +1,6 @@
 # Laporan Pemeriksaan Data
 
-Dibuat 2026-11-25 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
+Dibuat 2026-11-25 dari korpus commit `264ae5980bbf5979e25d20b29717ddee161fe7c2` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
 
 ## Ringkasan per split
 

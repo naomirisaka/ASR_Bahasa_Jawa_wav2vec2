@@ -1,8 +1,16 @@
 """Preprocessing teks: normalisasi transkrip dan vocabulary karakter untuk tokenizer CTC.  [Anggota 1]
 
-Satu fungsi ``normalize`` dipakai untuk DUA hal sekaligus, supaya target training dan skoring tidak beda:
-  1. target label CTC saat fine-tuning,
-  2. referensi dan prediksi sebelum menghitung WER/CER (metrics.py).
+Dua fungsi:
+  - ``normalize``              : referensi dan prediksi sebelum menghitung WER/CER (metrics.py). Skor RESMI.
+  - ``normalize_for_training`` : ``normalize`` + buang disfluency. Dipakai untuk kolom ``text_norm`` di manifest,
+                                 yaitu label CTC, teks LM, dan kamus ejaan. TIDAK dipakai untuk skoring.
+
+Disfluency yang dibuang dari label training (keputusan K7, tidak mengubah skoring sehingga tidak perlu
+persetujuan K3; KESEPAKATAN poin 5 "kode pelatihan boleh berbeda"):
+  - filler/jeda ragu : ee, eee, eh, eeh, ehm, hmm, mm, mmm, ah, aah
+  - tawa             : hehe, haha, wkwk
+Tidak dibuang: "oh" (penanda wacana yang bermakna), "e" tunggal (umumnya akhiran -e yang ditulis terpisah,
+mis. "wong e"), dan kata ulang ("wong wong"), karena tidak bisa dibedakan otomatis dari kata yang sah.
 
 Aturan dari KESEPAKATAN.md poin 3 (wajib, sama dengan K3):
   1. huruf kecil semua
@@ -108,6 +116,27 @@ def normalize(text: str, *, drop_event_markers: bool = True, fold_diacritics: bo
     t = _SPACES.sub(" ", t).strip()                        # aturan 5
     t = re.sub(r"(?:(?<=\s)|^)'+|'+(?=\s|$)", "", t)       # apostrof yang berdiri sendiri bukan ejaan
     return _SPACES.sub(" ", t).strip()
+
+
+# ---------------------------------------------------------------------------
+# Disfluency (hanya untuk label training)
+# ---------------------------------------------------------------------------
+DISFLUENCY = re.compile(
+    r"^(?:"
+    r"e{2,}h*|e+h+|e+h*m+|h+m+|m{2,}|a+h+"   # filler/jeda ragu: ee eee eh eeh ehm hmm mm mmm ah aah
+    r"|he(?:he)+h*|ha(?:ha)+|wk(?:wk)*"      # tawa: hehe haha wkwk
+    r")$"
+)
+
+
+def strip_disfluencies(text_norm: str) -> str:
+    """Buang kata disfluency (lihat ``DISFLUENCY``) dari teks yang SUDAH dinormalisasi."""
+    return " ".join(w for w in text_norm.split() if not DISFLUENCY.match(w))
+
+
+def normalize_for_training(text: str) -> str:
+    """Label training (kolom ``text_norm``): ``normalize`` lalu buang disfluency. Jangan dipakai untuk skoring."""
+    return strip_disfluencies(normalize(text))
 
 
 # ---------------------------------------------------------------------------
