@@ -1,0 +1,26 @@
+{
+  "exp_id": "xlsr300m_e60_sp",
+  "checkpoint": "facebook/wav2vec2-xls-r-300m",
+  "learning_rate": 0.0003,
+  "per_device_train_batch_size": 8,
+  "gradient_accumulation_steps": 2,
+  "num_train_epochs": 60,
+  "warmup_ratio": 0.1,
+  "weight_decay": 0.0,
+  "freeze_feature_encoder": true,
+  "fp16": true,
+  "max_duration_s": 20.0,
+  "mask_time_prob": 0.05,
+  "layerdrop": 0.0,
+  "eval_steps": 200,
+  "save_total_limit": 2,
+  "seed": 42,
+  "notes": "xlsr300m_e60 + speed perturbation 0,9/1,0/1,1",
+  "extra": {
+    "speed_perturb": [
+      0.9,
+      1.0,
+      1.1
+    ]
+  }
+}
