@@ -1,8 +1,8 @@
 # Sumber Korpus
 
-Folder `corpus/` adalah salinan dari repositori korpus bersama K7 dan K3, **ditambah beberapa perbaikan lokal**
-yang hanya ada di repo ini (lihat "Perubahan lokal"). Jangan mengedit isi folder ini langsung: tambahkan
-perbaikan ke `scripts/apply_corpus_fixes.py`, supaya tetap terpasang setiap kali korpus disalin ulang.
+Folder `corpus/` adalah salinan dari repositori korpus bersama K7 dan K3, **ditambah tiga perbaikan anotasi K7**
+yang sedang diajukan ke repositori bersama (lihat "Perubahan lokal"). Jangan mengedit isi folder ini langsung:
+perbaikan data diajukan lewat pull request ke repositori bersama, lalu disalin ulang ke sini.
 
 | | |
 |---|---|
@@ -17,8 +17,9 @@ Kolom `path` di `metadata.csv` relatif terhadap `data/`.
 ## Perubahan lokal
 
 Perbaikan anotasi K7 berikut ditemukan saat pemeriksaan data dan dikonfirmasi dengan mendengarkan audio.
-Perbaikan ini **tidak** dikirim ke repositori bersama (keputusan kelompok), sehingga `corpus/annotation/K7_annotation.csv`
-di repo ini berbeda tiga baris dari repositori bersama. Dipasang oleh `scripts/apply_corpus_fixes.py`.
+Perbaikan ini sudah diajukan ke repositori bersama lewat branch `fix/k7-anotasi` (commit `05fb6b9`) dan menunggu
+di-merge. Sampai saat itu, `corpus/annotation/K7_annotation.csv` di repo ini berbeda tiga baris dari `main`
+repositori bersama. Setelah di-merge, salin ulang korpus dan hapus bagian ini.
 
 | File | Segmen | Sebelum | Sesudah | Alasan |
 |---|---|---|---|---|
@@ -37,8 +38,10 @@ cd Korpus_Bahasa_Jawa_wav2vec && git pull && cd ..
 rm -rf ASR_Bahasa_Jawa_wav2vec2/corpus/data ASR_Bahasa_Jawa_wav2vec2/corpus/annotation ASR_Bahasa_Jawa_wav2vec2/corpus/lexicon
 cp -r Korpus_Bahasa_Jawa_wav2vec/{data,annotation,lexicon,KESEPAKATAN.md,README.md} ASR_Bahasa_Jawa_wav2vec2/corpus/
 git -C Korpus_Bahasa_Jawa_wav2vec rev-parse HEAD   # tulis hash ini ke tabel di atas
-cd ASR_Bahasa_Jawa_wav2vec2 && python scripts/apply_corpus_fixes.py   # pasang ulang perubahan lokal
 ```
+
+**Penting:** salin ulang hanya setelah `fix/k7-anotasi` di-merge ke `main` repositori bersama. Kalau disalin
+sebelumnya, tiga perbaikan di "Perubahan lokal" akan tertimpa dan hilang.
 
 Setelah memperbarui, jalankan ulang bagian 1 dan 2 di `main.ipynb` agar manifest, vocab,
 dan laporan pemeriksaan data dibuat ulang. Hash commit di tabel ini ikut tercatat di
