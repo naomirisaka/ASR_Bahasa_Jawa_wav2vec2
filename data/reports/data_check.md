@@ -1,6 +1,6 @@
 # Laporan Pemeriksaan Data
 
-Dibuat 2026-11-22 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
+Dibuat 2026-11-25 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` oleh `data.write_data_report` (main.ipynb bagian 1). Jangan diedit manual.
 
 ## Ringkasan per split
 
@@ -65,19 +65,17 @@ Dibuat 2026-11-22 dari korpus commit `859ae209039ab15b8a6824f8d20c92f5f1a016ba` 
 
 _Tidak ada._
 
-## Segmen yang perlu dicek manual (10)
+## Segmen yang perlu dicek manual (8)
 
 Segmen ini tetap dipakai. Dengarkan audionya dan pastikan transkrip serta batas segmennya benar.
 
 | utt_id | path | start | end | duration | text | reason |
 |---|---|---|---|---|---|---|
-| K3_S02_T06_001_s016 | audio/K3/S02/S02_T06_001.wav | 135.67 | 147.43 | 11.76 | koyo soko vendor consulting terus vendor opo jenenge koyo L2 sing ngurusi DevOps dan lain lainnya | berisi angka (cek bacaan lisan) |
-| K3_S04_T02_002_s001 | audio/K3/S04/S04_T02_002.wav | 0.0 | 6.37 | 6.37 | sing ketelu kegiatan opo sing akhir-akhir iki sering sampeyan laterus pas akhir-akhir iki sering sampeyan lakoke iso terkait hobi utowo kebiasaan sabendino | > 20 karakter/detik (cek batas segmen) |
-| K3_S04_T04_006_s001 | audio/K3/S04/S04_T04_006.wav | 0.0 | 18.64 | 18.64 | pas SD iku duwe gebetan [berdeham] dadi aku tau nembak cewek nah cewek iku koyok salah satu sing paling pinter sing ayune pol ning SMA ku ya dan pasti iku ku sempet pacaran nganti SMP hehe anjay [tertawa] | berisi penanda non-ujaran |
+| K3_S02_T06_001_s016 | audio/K3/S02/S02_T06_001.wav | 135.67 | 147.43 | 11.76 | kaya saka vendor consulting terus vendor apa jenenge kaya L2 sing ngurusi DevOps dan lain lainnya | berisi angka (cek bacaan lisan) |
+| K3_S04_T02_002_s001 | audio/K3/S04/S04_T02_002.wav | 0.0 | 6.37 | 6.37 | sing ketelu kegiatan apa sing akhir-akhir iki sering sampeyan laterus pas akhir-akhir iki sering sampeyan lakoke isa terkait hobi utawa kebiasaan sabendina | > 20 karakter/detik (cek batas segmen) |
+| K3_S04_T04_006_s001 | audio/K3/S04/S04_T04_006.wav | 0.0 | 18.64 | 18.64 | pas SD iku duwe gebetan [berdeham] dadi aku tau nembak cewek nah cewek iku kaya salah satu sing paling pinter sing ayune pol ning SMA ku ya dan pasti iku ku sempet pacaran nganti SMP hehe anjay [tertawa] | berisi penanda non-ujaran |
 | K3_S10_T02_003_s004 | audio/K3/S10/S10_T02_003.wav | 31.67 | 34.24 | 2.57 | terus onokneh matkul sing aku seneng iku matematika diskrit  | > 20 karakter/detik (cek batas segmen) |
-| K3_S10_T02_005_s003 | audio/K3/S10/S10_T02_005.wav | 21.34 | 31.40775 | 10.068 | terus aku baru fix pingin nde ITB iku pas kelas telu pas wis SNBP soale aku gak roh maneh arep daftar nang ndi yo ngono sih terus yo mergo tak delok delok ITB oh okelah apik yowis aku coba ae lah nde kene | > 20 karakter/detik (cek batas segmen) |
-| K3_S10_T03_003_s002 | audio/K3/S10/S10_T03_003.wav | 10.13 | 15.22 | 5.09 | aku ra eroh sebenere pecel iku ko ngendi cuman menurutku pecel ning daerahku kambek pecel nang kene iku bedo  | > 20 karakter/detik (cek batas segmen) |
+| K3_S10_T02_005_s003 | audio/K3/S10/S10_T02_005.wav | 21.34 | 31.40775 | 10.068 | terus aku baru fix pingin nde ITB iku pas kelas telu pas wis SNBP soale aku gak roh maneh arep daftar nang ndi ya ngono sih terus ya merga tak delok delok ITB oh okelah apik yowis aku coba ae lah nde kene | > 20 karakter/detik (cek batas segmen) |
+| K3_S10_T03_003_s002 | audio/K3/S10/S10_T03_003.wav | 10.13 | 15.22 | 5.09 | aku ra eroh sebenere pecel iku ko ngendi cuman menurutku pecel ning daerahku kambek pecel nang kene iku beda  | > 20 karakter/detik (cek batas segmen) |
 | K3_S10_T03_003_s007 | audio/K3/S10/S10_T03_003.wav | 46.5 | 54.0 | 7.5 | tapi menurutku iku lebih enak banget daripada opor dadi le misalkan kalian maen nde daerahku nko kalian kudu nyoba nyoba makan gado gado eh kok gado gado sih | > 20 karakter/detik (cek batas segmen) |
 | K7_S01_T03_003_s004 | audio/K7/S01/S01_T03_003.wav | 18.64 | 20.38 | 1.74 | langkah-langkahne kuwi cukup singkat | > 20 karakter/detik (cek batas segmen) |
-| K7_S08_T06_002_s002 | audio/K7/S08/S08_T06_002.wav | 16.82 | 24.35 | 7.53 | cara sinau ne ketoke gak enek, soale ndek arsitektur i, awak dewe sinau, bareng karo praktek langsung. dadi ketoke gak enek sing sinau tenanan maca wuku, terus | > 20 karakter/detik (cek batas segmen) |
-| K7_S09_T06_001_s002 | audio/K7/S09/S09_T06_001.wav | 12.52 | 18.55 | 6.03 | terus ki aku ning oceanografi ki kaya mempelajari mekanikal fluida, ngitung-ngitung, ngoding, permodelan. nah kuwi ki aku asline ga pathek seneng soale akeh itungan soale aku tipe sing ga pathek seneng itungan kan | > 20 karakter/detik (cek batas segmen) |
