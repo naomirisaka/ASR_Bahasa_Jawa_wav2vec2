@@ -94,7 +94,7 @@ class Utterance:
     end: float           # detik
     duration: float      # end - start
     text: str            # transkrip asli dari annotation (tidak diubah)
-    text_norm: str       # hasil text.normalize(text): target CTC dan referensi skoring
+    text_norm: str       # text.normalize_for_training(text): label CTC + teks LM (tanpa disfluency). Skoring: text.normalize(text)
     speaker_id: str      # berprefiks kelompok, mis. "K7_S01"
     kelompok: str        # "K7" / "K3"
     split: str           # "train" / "val" / "test" (dari split.csv)

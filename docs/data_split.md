@@ -1,7 +1,7 @@
 # Pembagian Data
 
 Bahan laporan Bab 2.3 dan Lampiran C. Angka di bawah dihitung dari manifest
-(`data/manifests/`, korpus commit `859ae20`) setelah filter segmen. Tabel per penutur yang selalu
+(`data/manifests/`, korpus commit `264ae59` + 3 perbaikan lokal, lihat `corpus/SOURCE.md`) setelah filter segmen. Tabel per penutur yang selalu
 mutakhir ada di `data/reports/speakers.csv`.
 
 ## Strategi
@@ -33,9 +33,12 @@ Konsekuensinya, skor test adalah estimasi dari 4 penutur saja dan tidak disertai
 |---|---|---|---|---|
 | train | 12 | 200 | 852 | 1,91 |
 | val | 4 | 61 | 280 | 0,70 |
-| test | 4 | 66 | 373 | 0,68 |
+| test | 4 | 66 | 374 | 0,69 |
 
-Dari 1.506 segmen annotation, satu segmen dibuang karena durasinya hanya 0,14 detik (`K7_S01_T07_002_s009`).
+Seluruh 1.506 segmen annotation dipakai. Sejak korpus `264ae59`, transkrip K3 memakai ejaan yang disamakan
+dengan konvensi K7 (`koyo` → `kaya`, `opo` → `apa`, dan seterusnya; lihat `corpus/lexicon/README.md`). Ini mengubah
+146 dari 374 referensi test (±5,9% kata), sehingga skor test sebelum dan sesudah pembaruan ini tidak bisa
+dibandingkan langsung.
 
 ## Penutur per set
 
@@ -56,10 +59,10 @@ Dari 1.506 segmen annotation, satu segmen dibuang karena durasinya hanya 0,14 de
 | val | K3_S02 | K3 | M | Semarangan | 68 | 11,3 |
 | val | K3_S07 | K3 | F | Semarangan | 41 | 5,9 |
 | val | K7_S04 | K7 | M | Surakarta-Yogyakarta | 102 | 12,7 |
-| val | K7_S09 | K7 | F | Surakarta-Yogyakarta | 69 | 12,1 |
+| val | K7_S09 | K7 | F | Surakarta-Yogyakarta | 69 | 12,3 |
 | test | K3_S01 | K3 | M | Arekan | 113 | 11,6 |
 | test | K3_S06 | K3 | F | Mataraman | 66 | 7,2 |
-| test | K7_S01 | K7 | F | Surakarta-Yogyakarta | 111 | 10,6 |
+| test | K7_S01 | K7 | F | Surakarta-Yogyakarta | 112 | 10,6 |
 | test | K7_S02 | K7 | M | Surakarta-Yogyakarta | 83 | 11,8 |
 
 ## Keterbatasan

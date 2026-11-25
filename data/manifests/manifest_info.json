@@ -1,13 +1,13 @@
 {
-  "created": "2026-11-22",
-  "corpus_commit": "859ae209039ab15b8a6824f8d20c92f5f1a016ba",
+  "created": "2026-11-25",
+  "corpus_commit": "264ae5980bbf5979e25d20b29717ddee161fe7c2",
   "audio_root": "corpus/data (kolom path relatif terhadap folder ini)",
   "filters": {
     "min_segment_s": 0.5,
     "end_tolerance_s": 0.1,
     "ctc_frames_per_s": 50
   },
-  "text_norm": "text.normalize (KESEPAKATAN poin 3 + hapus penanda [..] + lebur diakritik)",
+  "text_norm": "text.normalize_for_training: KESEPAKATAN poin 3 + hapus penanda [..] + lebur diakritik + buang disfluency (label training saja; skoring memakai text.normalize pada kolom text)",
   "counts": {
     "train": {
       "utterances": 852,
@@ -16,7 +16,7 @@
     },
     "val": {
       "utterances": 280,
-      "hours": 0.701,
+      "hours": 0.703,
       "speakers": 4
     },
     "test": {
