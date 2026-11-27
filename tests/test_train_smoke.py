@@ -74,6 +74,26 @@ def test_train_and_resume():
             shutil.rmtree(run, ignore_errors=True)
 
 
+def test_raw_text_training():
+    """raw_text: vocabulary dan label dari transkrip asli (huruf besar, tanda baca), bolak-balik tanpa berubah."""
+    paths = Paths.from_root(ROOT)
+    with tempfile.TemporaryDirectory() as d:
+        cfg = ExperimentConfig(exp_id="_smoke_raw", checkpoint=_tiny_checkpoint(d, True), num_train_epochs=1,
+                               per_device_train_batch_size=2, gradient_accumulation_steps=1, fp16=False,
+                               eval_steps=3, extra={"limit": 6, "raw_text": True})
+        run = paths.run_dir(cfg.exp_id)
+        shutil.rmtree(run, ignore_errors=True)
+        try:
+            proc = Wav2Vec2Processor.from_pretrained(train.train(cfg, paths))
+            texts = train.raw_labels(train.data.load_manifest(paths, "train")).text_norm
+            assert len(proc.tokenizer) > 29 and {"A", ",", "[", "q"} <= set(proc.tokenizer.get_vocab())
+            for t in texts:
+                got = proc.decode(proc.tokenizer(t).input_ids, group_tokens=False)
+                assert got == t, (t, got)
+        finally:
+            shutil.rmtree(run, ignore_errors=True)
+
+
 def test_last_complete_checkpoint_skips_partial():
     with tempfile.TemporaryDirectory() as d:
         d = Path(d)
@@ -180,3 +200,5 @@ if __name__ == "__main__":
     print("OK test_freeze_encoder_callback")
     test_train_and_resume()
     print("OK test_train_and_resume")
+    test_raw_text_training()
+    print("OK test_raw_text_training")

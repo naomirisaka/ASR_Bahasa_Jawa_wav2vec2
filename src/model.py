@@ -18,8 +18,8 @@ from structs import ExperimentConfig, Paths
 from text import PAD_TOKEN, UNK_TOKEN, WORD_DELIMITER
 
 
-def build_processor(paths: Paths, checkpoint: str = ExperimentConfig.checkpoint) -> Wav2Vec2Processor:
-    """Tokenizer CTC dari ``paths.vocab_json`` + feature extractor bawaan ``checkpoint``.
+def build_processor(paths: Paths, checkpoint: str = ExperimentConfig.checkpoint, vocab_json=None) -> Wav2Vec2Processor:
+    """Tokenizer CTC dari ``vocab_json`` (bawaan ``paths.vocab_json``) + feature extractor bawaan ``checkpoint``.
 
     Feature extractor diambil dari checkpoint, bukan ditulis tangan, karena keduanya beda: XLS-R (layer norm)
     dilatih dengan attention mask, wav2vec2-base (group norm) tidak, jadi inputnya cukup di-pad nol.
@@ -27,7 +27,7 @@ def build_processor(paths: Paths, checkpoint: str = ExperimentConfig.checkpoint)
     Tanpa token <s>/</s>: CTC tidak memakainya, jadi ukuran vocab = isi vocab.json.
     """
     tokenizer = Wav2Vec2CTCTokenizer(
-        str(paths.vocab_json), unk_token=UNK_TOKEN, pad_token=PAD_TOKEN,
+        str(vocab_json or paths.vocab_json), unk_token=UNK_TOKEN, pad_token=PAD_TOKEN,
         word_delimiter_token=WORD_DELIMITER, bos_token=None, eos_token=None,
     )
     feature_extractor = Wav2Vec2FeatureExtractor.from_pretrained(checkpoint)

@@ -20,7 +20,7 @@ import pandas as pd
 
 import audio, data, model
 from structs import TARGET_SR, ExperimentConfig, Paths, Utterance
-from text import normalize
+from text import build_vocab, normalize, save_vocab
 
 
 def prepare_dataset(df: pd.DataFrame, paths: Paths, processor, cfg: ExperimentConfig, spelling_map: dict | None = None):
@@ -72,6 +72,11 @@ class SpeedPerturb:
 def official_labels(df: pd.DataFrame) -> pd.DataFrame:
     """Label validation = referensi skor resmi (``normalize``). Disfluency hanya dibuang dari label TRAINING."""
     return df.assign(text_norm=df.text.map(normalize))
+
+
+def raw_labels(df: pd.DataFrame) -> pd.DataFrame:
+    """Label TANPA normalisasi (run pembanding): transkrip asli, hanya spasi berlebih dirapikan."""
+    return df.assign(text_norm=df.text.map(lambda t: " ".join(t.split())))
 
 
 def make_compute_metrics(processor, spelling_map: dict | None = None):
@@ -281,6 +286,7 @@ def train(cfg: ExperimentConfig, paths: Paths):
     (untuk wav2vec2-base yang macet di keluaran blank). ``cfg.extra["speed_perturb"] = [0.9, 1.0, 1.1]`` mengaktifkan
     ``SpeedPerturb`` pada data training. ``cfg.extra["spelling_map"] = spelling.MAP_FILE`` menyamakan ejaan label
     training DAN skoring validation ke ejaan K7 (WER-nya tidak sebanding dengan run tanpa penyamaan).
+    ``cfg.extra["raw_text"] = True``: label dan vocabulary dari transkrip asli tanpa normalisasi (pembanding).
     ``<run>/log_history.json`` mencatat ``train_seconds_total`` (waktu training semua sesi, termasuk sebelum resume)
     dan ``sessions`` (per sesi: rentang step, detik, nama GPU, VRAM total, dan VRAM puncak).
     """
@@ -292,10 +298,18 @@ def train(cfg: ExperimentConfig, paths: Paths):
     ckpt_dir = run / "checkpoints"
     cfg.save(run / "config.json")
 
-    processor = model.build_processor(paths, cfg.checkpoint)
     limit = cfg.extra.get("limit")
     sets = {s: data.load_manifest(paths, s) for s in ("train", "val")}  # test TIDAK dipakai di sini
-    sets["val"] = official_labels(sets["val"])
+    vocab_json = None
+    if cfg.extra.get("raw_text"):
+        # WER validation tetap resmi karena compute_metrics menormalisasi referensi dan prediksi. Karakter val yang
+        # tidak ada di train menjadi [UNK] (di korpus ini hanya '"' dan satu angka), pengaruhnya paling banyak 1 kata.
+        sets = {s: raw_labels(df) for s, df in sets.items()}
+        vocab_json = run / "vocab_raw.json"
+        save_vocab(build_vocab(sets["train"].text_norm), vocab_json)  # vocab dari train saja
+    else:
+        sets["val"] = official_labels(sets["val"])
+    processor = model.build_processor(paths, cfg.checkpoint, vocab_json)
     spelling_map = None
     if cfg.extra.get("spelling_map"):  # path relatif root repo, mis. spelling.MAP_FILE
         import spelling
