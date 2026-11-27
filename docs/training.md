@@ -26,31 +26,31 @@ fine-tuning: lihat README, bagian "Model final".
 | Presisi | mixed precision fp16 |
 | Regularisasi | masking frame laten `mask_time_prob` 0,05 (mirip SpecAugment), dropout 0,1 bawaan checkpoint, `layerdrop` 0 |
 | Augmentasi (run `*_sp` saja) | speed perturbation [5]: setiap kali segmen training diambil, kecepatannya dipilih acak dari 0,9 / 1,0 / 1,1 (resampling, tempo dan nada ikut berubah). Jumlah segmen dan step per epoch tidak bertambah. Validation memakai audio asli |
-| Data | train 849 segmen (segmen > 20 s dibuang), validation 276 segmen |
-| Evaluasi | WER dan CER validation setiap 200 step (normalisasi `text.normalize`, corpus-level dengan `jiwer`) |
+| Data | train 849 segmen (segmen > 20 s dibuang), validation 276 segmen. Run `*_v2` memakai korpus `264ae59` (ejaan K3 disamakan ke K7) dan label training tanpa disfluency; run lain memakai korpus sebelumnya |
+| Evaluasi | WER dan CER validation setiap 200 step (normalisasi `text.normalize`, corpus-level dengan `jiwer`). Referensi validation memakai transkrip lengkap, termasuk disfluency |
 | Pemilihan checkpoint | WER validation terendah (`load_best_model_at_end`, `metric_for_best_model="wer"`); test tidak dipakai |
 | Seed | 42 |
 
 ## Konfigurasi model final
 
-Model final **`xlsr1b_lr1e4`** (XLS-R 1B): WER validation **0,4283**, CER validation **0,1479** (decoding greedy).
-Pada test, WER 0,4178 dengan greedy dan **0,3682** (CER 0,1271) dengan beam search + model bahasa 3-gram dari transkrip
-training saja. Decoding dan pemilihan bobot LM ada di `docs/model.md` Bab 4.5.
+Model final **`xlsr1b_lr1e4_sp_e60_v2`** (XLS-R 1B): WER validation **0,3887**, CER validation **0,1325** (decoding greedy,
+276 segmen). Pada test, WER 0,3845 dengan greedy dan **0,3389** (CER 0,1221) dengan beam search + model bahasa 2-gram dari
+transkrip training saja. Decoding dan pemilihan bobot LM ada di `docs/model.md` Bab 4.5.
 
 | Parameter | Nilai | Dasar penetapan |
 |---|---|---|
-| Checkpoint | `facebook/wav2vec2-xls-r-1b` [2] | pada lr 1e-4 dan 30 epoch: 1B 0,4283 vs 300M (`xlsr300m_lr1e4`) 0,5252 |
+| Checkpoint | `facebook/wav2vec2-xls-r-1b` [2] | korpus lama, lr 1e-4 dan 30 epoch: 1B 0,4283 vs 300M (`xlsr300m_lr1e4`) 0,5252 |
 | Learning rate | 1e-4 | satu nilai saja, tidak divariasikan pada 1B |
 | Batch | 8 per device × gradient accumulation 2 = 16 efektif (54 step/epoch) | sama dengan 300M |
-| Epoch | 30 (1.620 step) | WER validation masih turun sampai step terakhir (checkpoint terbaik = step akhir) |
+| Epoch | 60 (3.240 step) | korpus lama, dengan speed perturbation: 60 epoch 0,4108 vs 30 epoch 0,4192. Pada run ini kurva hampir mendatar di akhir (0,3889 di step 3.200) |
+| Speed perturbation | 0,9 / 1,0 / 1,1 | augmentasi untuk data train yang hanya 1,9 jam [5] |
 | `mask_time_prob` | 0,05 | sama dengan 300M |
-| Gradient checkpointing | ya | VRAM puncak 38,99 GB (A100 80 GB); `xlsr1b_lr1e4_sp_e60` muat di A100 40 GB (puncak 35,3 GB) |
+| Gradient checkpointing | ya | VRAM puncak 35,3 GB; dilanjutkan di A100 40 GB tanpa masalah |
 | Freeze feature encoder, fp16 | ya | sama dengan 300M |
 
-Waktu training 65 menit dalam 2 sesi (A100 80 GB). Varian 1B dengan speed perturbation lebih baik di validation
-(`xlsr1b_lr1e4_sp` 0,4192, `xlsr1b_lr1e4_sp_e60` 0,4108), tetapi `xlsr1b_lr1e4_sp` lebih buruk di test (greedy 0,4241,
-dengan LM 0,3752). Selisihnya di bawah ±0,02 yang bisa berupa variasi acak satu seed (lihat Keterbatasan), sehingga
-dipilih konfigurasi paling sederhana. WER test `xlsr1b_lr1e4_sp_e60` belum diukur (`colab_train.ipynb` RUN 19).
+Waktu training 135 menit dalam 2 sesi (A100 80 GB sampai step 1.400, lalu A100 40 GB). Model final dipilih dengan
+validation: `xlsr1b_lr1e4_sp_e60_v2` lebih baik daripada `xlsr1b_lr1e4_v2` dengan greedy (0,3902 vs 0,3986) maupun dengan
+LM training (0,3554 vs 0,3587; 280 segmen). Arah selisih di test sama (0,3389 vs 0,3518).
 
 ## Konfigurasi XLS-R 300M (`xlsr300m_e60`, pembanding)
 
@@ -73,15 +73,18 @@ Perbedaan dengan [3]: batch efektif 16 (bukan 32), 60 epoch (bukan 30), warmup 1
 gradient checkpointing dinyalakan.
 
 Default `ExperimentConfig` tetap 30 epoch agar `xlsr300m_baseline` dapat direproduksi; `xlsr300m_e60` dan run 1B
-didefinisikan eksplisit di selnya masing-masing pada `colab_train.ipynb` (model final: RUN 15).
+didefinisikan eksplisit di selnya masing-masing pada `colab_train.ipynb` (model final: RUN 22).
 
 ## Daftar run
 
-Validation 276 segmen. Pengaturan yang tidak tercantum sama untuk semua run (lihat Metode fine-tuning).
+Validation 276 segmen. Pengaturan yang tidak tercantum sama untuk semua run (lihat Metode fine-tuning). Dua baris `*_v2`
+memakai korpus `264ae59`; WER-nya **tidak sebanding** dengan baris lain.
 
 | exp_id | Checkpoint | lr | Batch × accum | Epoch | `mask_time_prob` | Lainnya | Total step | WER val (step) | CER val | Train loss akhir | Waktu |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **`xlsr1b_lr1e4`** | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing | 1.620 | **0,4283** (1.620) | **0,1479** | 0,098 | 65 mnt (2 sesi, A100 80 GB) |
+| **`xlsr1b_lr1e4_sp_e60_v2`** | XLS-R 1B | 1e-4 | 8 × 2 | 60 | 0,05 | gradient checkpointing, speed perturbation, korpus `264ae59` | 3.240 | **0,3887** (3.240) | **0,1325** | 0,046 | 135 mnt (2 sesi, A100 80 dan 40 GB) |
+| `xlsr1b_lr1e4_v2` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing, korpus `264ae59` | 1.620 | 0,3961 (1.620) | 0,1365 | 0,098 | 67 mnt (A100 80 GB) |
+| `xlsr1b_lr1e4` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing | 1.620 | 0,4283 (1.620) | 0,1479 | 0,098 | 65 mnt (2 sesi, A100 80 GB) |
 | `xlsr1b_lr1e4_sp` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing, speed perturbation | 1.620 | 0,4192 (1.620) | 0,1432 | 0,101 | 68 mnt (A100 80 GB) |
 | `xlsr1b_lr1e4_sp_e60` | XLS-R 1B | 1e-4 | 8 × 2 | 60 | 0,05 | gradient checkpointing, speed perturbation | 3.240 | 0,4108 (3.240) | 0,1408 | 0,045 | 135 mnt (A100 40 GB) |
 | `xlsr300m_e60_sp` | XLS-R 300M | 3e-4 | 8 × 2 | 60 | 0,05 | speed perturbation | 3.240 | 0,4670 (3.000) | 0,1583 | 0,066 | 126 mnt (L4) |
@@ -125,10 +128,17 @@ Skenario lanjutan. Pembanding tiap baris adalah run yang hanya berbeda satu hal 
 | Ukuran model 300M → 1B (lr 1e-4, 30 epoch) | `xlsr1b_lr1e4` vs `xlsr300m_lr1e4` | 0,4283 vs 0,5252 | −0,097 | perbaikan terbesar dari semua skenario |
 | Speed perturbation, 300M 60 epoch | `xlsr300m_e60_sp` vs `xlsr300m_e60` | 0,4670 vs 0,4853 | −0,018 | di test juga membantu (dengan LM 0,4195 vs 0,4385) |
 | Speed perturbation, 1B 30 epoch | `xlsr1b_lr1e4_sp` vs `xlsr1b_lr1e4` | 0,4192 vs 0,4283 | −0,009 | di test tidak membantu (greedy 0,4241 vs 0,4178) |
-| Epoch 30 → 60, 1B + speed perturbation | `xlsr1b_lr1e4_sp_e60` vs `xlsr1b_lr1e4_sp` | 0,4108 vs 0,4192 | −0,008 | WER masih turun sampai step terakhir; test belum diukur |
+| Epoch 30 → 60, 1B + speed perturbation | `xlsr1b_lr1e4_sp_e60` vs `xlsr1b_lr1e4_sp` | 0,4108 vs 0,4192 | −0,008 | WER masih turun sampai step terakhir; di test juga membantu (greedy 0,4100 vs 0,4241) |
 | Label ejaan K3 disamakan ke K7 | `xlsr300m_e60_ejaan` vs `xlsr300m_e60` | tidak sebanding† | | di test, dengan skoring ejaan K7 yang sama, tidak lebih baik (0,4883 vs 0,4786) |
 
-Hasil test semua model dan efek beam search + LM: `docs/model.md` Bab 4.5.
+Pada korpus `264ae59` (kedua run dilatih ulang; berbeda dua hal sekaligus, speed perturbation dan jumlah epoch):
+
+| Run | WER val (training) | WER test greedy | WER test + LM training |
+|---|---|---|---|
+| `xlsr1b_lr1e4_v2` | 0,3961 | 0,4056 | 0,3518 |
+| `xlsr1b_lr1e4_sp_e60_v2` | 0,3887 | 0,3845 | **0,3389** |
+
+Hasil test dan efek beam search + LM: `docs/model.md` Bab 4.5.
 
 Pengamatan lain:
 
@@ -149,14 +159,16 @@ Pengamatan lain:
 - Pemilihan model memakai validation yang hanya berisi 4 penutur dan 2 dialek (`docs/data_split.md`).
 - Waktu kedua run XLS-R awal dan GPU semua run awal tidak tercatat di log.
 - Pada 1B hanya satu learning rate (1e-4) yang dicoba, dan hyperparameter lain diambil dari 300M.
-- Selisih antar varian 1B (0,4108–0,4283 di validation) masih dalam rentang variasi satu seed, dan arah selisihnya di
-  test tidak selalu sama dengan di validation.
+- Selisih antar varian 1B (0,4108–0,4283 pada korpus lama; 0,3887–0,3961 pada korpus `264ae59`) masih dalam rentang
+  variasi satu seed, dan pada korpus lama arah selisihnya di test tidak selalu sama dengan di validation.
+- Hanya dua konfigurasi 1B yang dilatih ulang pada korpus `264ae59`; skenario lain berasal dari korpus lama.
 
 ## Menjalankan ulang
 
 Setiap run dapat dijalankan ulang di GPU dari `config.json`-nya. Hasilnya mirip, tidak identik: operasi GPU (fp16, CTC
 loss CUDA) tidak sepenuhnya deterministik, dan run `*_baseline` awal memakai manifest sebelum korpus commit `859ae20`
-(train 2 segmen lebih sedikit).
+(train 2 segmen lebih sedikit). Dengan kode sekarang, config run lama akan dilatih pada korpus `264ae59`, jadi hasilnya
+tidak akan sama dengan tabel di atas.
 
 ```python
 from dataclasses import replace

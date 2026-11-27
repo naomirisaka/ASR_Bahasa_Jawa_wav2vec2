@@ -1,7 +1,7 @@
 # Model dan Preprocessing Audio
 
 Bahan laporan Bab 3, Bab 4, dan Subbab 5.1, 5.2, 5.4, 5.6 (Anggota 2). Kode: `src/audio.py`, `src/model.py`,
-self-check `tests/test_audio_model.py`. Angka audio diukur pada 1.505 segmen manifest dari korpus commit `859ae20` (main.ipynb bagian 3).
+self-check `tests/test_audio_model.py`. Angka audio diukur pada 1.506 segmen manifest dari korpus commit `264ae59` (main.ipynb bagian 3).
 
 ---
 
@@ -32,11 +32,14 @@ token *blank*. Penyejajaran itu, setelah karakter berulang digabung dan blank di
 - **Data bertranskrip sangat sedikit.** Data train hanya 1,91 jam dari 12 penutur. Melatih model end-to-end dari
   nol dengan data sebanyak itu tidak realistis. Representasi pretrained menurunkan kebutuhan data: pada paper aslinya,
   fine-tuning dengan 10 menit data berlabel sudah menghasilkan model yang dapat dipakai [1].
-- **XLS-R 300M sebagai model utama** [3]. Model ini di-pretrain pada ±436 ribu jam audio dari 128 bahasa (VoxPopuli,
-  MLS, CommonVoice, VoxLingua107, BABEL), sehingga representasinya tidak terikat satu bahasa. Bahasa Jawa termasuk bahasa
-  yang kekurangan data, dan model multibahasa dikenal lebih baik untuk kasus ini daripada model satu bahasa.
+- **XLS-R sebagai model utama** [3]. Model ini di-pretrain pada ±436 ribu jam audio dari 128 bahasa (VoxPopuli, MLS,
+  CommonVoice, VoxLingua107, BABEL), sehingga representasinya tidak terikat satu bahasa. Bahasa Jawa termasuk bahasa yang
+  kekurangan data, dan model multibahasa dikenal lebih baik untuk kasus ini daripada model satu bahasa. Eksperimen awal
+  memakai XLS-R 300M; model final memakai **XLS-R 1B**, yang pada pengaturan yang sama (lr 1e-4, 30 epoch, korpus lama)
+  menurunkan WER validation dari 0,525 menjadi 0,428.
 - **wav2vec2-base sebagai pembanding** [1]. Model ini hanya di-pretrain pada 960 jam bahasa Inggris (LibriSpeech) dan
-  ukurannya ±3 kali lebih kecil. Perbandingan keduanya menunjukkan pengaruh pretraining multibahasa dan ukuran model.
+  ukurannya ±3 kali lebih kecil daripada XLS-R 300M. Perbandingan keduanya menunjukkan pengaruh pretraining multibahasa
+  dan ukuran model.
 - Keduanya **checkpoint pretrained saja** (belum di-fine-tune untuk ASR), sesuai catatan spesifikasi bahwa eksperimen
   utama wav2vec 2.0 adalah fine-tuning dengan data korpus sendiri.
 
@@ -46,11 +49,11 @@ token *blank*. Penyejajaran itu, setelah karakter berulang digabung dan blank di
 waveform 16 kHz (T sampel)
   -> z-normalisasi per ujaran                      (feature extractor)
   -> CNN 7 lapis, stride total 320                 -> T/320 frame x 512   (50 frame/detik)
-  -> feature projection (LayerNorm + Linear)       -> frame x 1024        (768 untuk base)
-  -> positional embedding konvolusi + Transformer  -> frame x 1024        (24 lapis; base 12 lapis)
+  -> feature projection (LayerNorm + Linear)       -> frame x 1280        (300M: 1024; base: 768)
+  -> positional embedding konvolusi + Transformer  -> frame x 1280        (48 lapis; 300M: 24; base: 12)
   -> Linear (lm_head, baru)                        -> frame x 29 logit    (vocab karakter + [PAD]/blank)
   -> training : CTC loss terhadap label karakter
-  -> inferensi: argmax per frame -> gabung karakter berulang -> buang blank -> "|" jadi spasi
+  -> inferensi: beam search CTC + model bahasa n-gram (pembanding: greedy / argmax per frame)
 ```
 
 Contoh: segmen 4,8 detik = 76.800 sampel menjadi 239 frame. Label CTC tidak boleh lebih panjang dari jumlah frame.
@@ -60,8 +63,8 @@ Karena itu `data.py` membuang segmen yang teksnya melebihi ±50 karakter per det
 
 | Kelebihan | Keterbatasan |
 |---|---|
-| Memakai pengetahuan akustik dari ribuan jam audio tanpa transkrip | Model besar (315 juta parameter). Fine-tuning butuh GPU ±12–16 GB |
-| Langsung dari waveform, tanpa merancang fitur (MFCC/log-Mel) | Prediksi per karakter tanpa model bahasa, sehingga ejaan kata bisa salah walau bunyinya benar |
+| Memakai pengetahuan akustik dari ribuan jam audio tanpa transkrip | Model besar (1B: 963 juta parameter; 300M: 315 juta). Fine-tuning 1B memakai GPU 40 GB |
+| Langsung dari waveform, tanpa merancang fitur (MFCC/log-Mel) | Prediksi per karakter, sehingga ejaan kata bisa salah walau bunyinya benar; model bahasa n-gram hanya mengurangi sebagian |
 | CTC tidak butuh penyejajaran manual waktu-ke-karakter | Rawan overfitting pada data 1,9 jam, dan validation hanya 4 penutur |
 | XLS-R sudah melihat banyak bahasa, termasuk bahasa Asia Tenggara | Variasi dialek (Arekan, Mataraman, dll.) dan campur kode bahasa Indonesia tetap harus dipelajari dari data yang sedikit |
 
@@ -78,23 +81,23 @@ hyperparameter, dan kode pelatihan boleh berbeda antarkelompok.
 
 ### 4.1 Pretrained model
 
-| | Utama | Pembanding |
-|---|---|---|
-| Nama | XLS-R 300M | wav2vec 2.0 Base |
-| ID Hugging Face | `facebook/wav2vec2-xls-r-300m` | `facebook/wav2vec2-base` |
-| Revisi (commit) | `1a640f32ac3e39899438a2931f9924c02f080a54` | `0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8` |
-| Sumber unduhan | https://huggingface.co/facebook/wav2vec2-xls-r-300m | https://huggingface.co/facebook/wav2vec2-base |
-| Lisensi | Apache-2.0 | Apache-2.0 |
-| Data pretraining | ±436 rb jam, 128 bahasa | LibriSpeech 960 jam, bahasa Inggris |
-| Ukuran file | 1,27 GB | 0,38 GB |
-| Transformer | 24 lapis, 1024 dim, 16 head, FFN 4096 | 12 lapis, 768 dim, 12 head, FFN 3072 |
-| Normalisasi CNN | layer norm (stable layer norm) | group norm |
-| Attention mask saat input | ya | **tidak** (cukup di-pad nol) |
-| Parameter total (dengan head CTC 29 token) | 315.468.445 | 94.394.013 |
-| Parameter CNN (dibekukan) | 4.210.176 | 4.200.448 |
-| Parameter yang dilatih | 311.258.269 | 90.193.565 |
+| | Model final | Pembanding | Pembanding |
+|---|---|---|---|
+| Nama | XLS-R 1B | XLS-R 300M | wav2vec 2.0 Base |
+| ID Hugging Face | `facebook/wav2vec2-xls-r-1b` | `facebook/wav2vec2-xls-r-300m` | `facebook/wav2vec2-base` |
+| Revisi (commit) | `35eaea9a0ed0f97592277d79208e40ab8917d1e3` | `1a640f32ac3e39899438a2931f9924c02f080a54` | `0b5b8e868dd84f03fd87d01f9c4ff0f080fecfe8` |
+| Sumber unduhan | https://huggingface.co/facebook/wav2vec2-xls-r-1b | https://huggingface.co/facebook/wav2vec2-xls-r-300m | https://huggingface.co/facebook/wav2vec2-base |
+| Lisensi | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Data pretraining | ±436 rb jam, 128 bahasa | ±436 rb jam, 128 bahasa | LibriSpeech 960 jam, bahasa Inggris |
+| Ukuran file | 3,86 GB | 1,27 GB | 0,38 GB |
+| Transformer | 48 lapis, 1280 dim, 16 head, FFN 5120 | 24 lapis, 1024 dim, 16 head, FFN 4096 | 12 lapis, 768 dim, 12 head, FFN 3072 |
+| Normalisasi CNN | layer norm (stable layer norm) | layer norm (stable layer norm) | group norm |
+| Attention mask saat input | ya | ya | **tidak** (cukup di-pad nol) |
+| Parameter total (dengan head CTC 29 token) | 962.534.557 | 315.468.445 | 94.394.013 |
+| Parameter CNN (dibekukan) | 4.210.176 | 4.210.176 | 4.200.448 |
+| Parameter yang dilatih | 958.324.381 | 311.258.269 | 90.193.565 |
 
-Jumlah parameter dihitung dari config checkpoint (`Wav2Vec2ForCTC` di device `meta`). Main.ipynb bagian 4 mencetak
+Jumlah parameter dihitung dari config checkpoint (`Wav2Vec2ForCTC` di device `meta`). Main.ipynb bagian 4 (XLS-R 300M) mencetak
 angka yang sama dari model yang diunduh.
 
 ### 4.2 Alur kerja sistem
@@ -103,7 +106,7 @@ angka yang sama dari model yang diunduh.
 corpus/ (WAV + annotation + metadata + split.csv)
   │  data.build_utterances           1 baris manifest = 1 segmen ujaran (start-end dari annotation)
   ▼
-data/manifests/{train,val,test}.csv ──► text.normalize ──► text_norm ──► Wav2Vec2CTCTokenizer ──► labels (id karakter)
+data/manifests/{train,val,test}.csv ──► text.normalize_for_training ──► text_norm ──► Wav2Vec2CTCTokenizer ──► labels
   │
   │  audio.load_segment              potong segmen, mono, resample ke 16 kHz, float32
   ▼
@@ -116,7 +119,7 @@ DataCollatorCTCWithPadding           pad audio (0) + attention_mask (XLS-R) ; pa
 Wav2Vec2ForCTC (fine-tuning)         CNN beku → Transformer → lm_head → CTC loss       (train.py)
   │  checkpoint terbaik = WER validation terendah
   ▼
-Inferensi                            argmax → decode CTC → transkrip                    (infer.py)
+Inferensi                            beam search CTC + LM n-gram → transkrip            (infer.py, lm.py)
   ▼
 Evaluasi                             text.normalize ref & hyp → WER/CER corpus-level    (metrics.py)
 ```
@@ -175,24 +178,26 @@ ditetapkan Anggota 3 (Bab 5.5, 6, Lampiran D).
   log P_ctc + alpha·log P_lm + beta·jumlah kata. Pilihan LM, alpha, dan beta ditentukan dengan WER validation; test
   dievaluasi sekali. Alur mengikuti von Platen (2022), huggingface.co/blog/wav2vec2-with-ngram.
 
-  Hasil (WER test, beam 64; pilihan LM, alpha, beta dari WER validation):
+  Hasil pada korpus `264ae59` (beam 64; LM, alpha, beta dipilih dengan WER validation; `colab_train.ipynb` RUN 19):
 
-  | Model | Greedy | + LM | LM terpilih (alpha, beta) |
-  |---|---|---|---|
-  | `xlsr300m_e60` | 0,4924 | 0,4385 | transkrip training, 2-gram (0,7; 0,0) |
-  | `xlsr300m_e60_sp` (speed perturbation) | 0,4806 | 0,4195 | transkrip training, 3-gram (0,5; 1,0) |
-  | `xlsr1b_lr1e4` (XLS-R 1B) | 0,4178 | **0,3682** (CER 0,1271) | transkrip training, 3-gram (0,3; −1,0) |
-  | `xlsr1b_lr1e4_sp` (1B + speed perturbation) | 0,4241 | 0,3752 (CER 0,1325) | transkrip training, 2-gram (0,5; −1,0) |
+  | Model | Decoding | WER val | WER test | CER test | LM terpilih (alpha, beta) |
+  |---|---|---|---|---|---|
+  | `xlsr1b_lr1e4_v2` | greedy | 0,3986 | 0,4056 | 0,1371 | |
+  | `xlsr1b_lr1e4_v2` | + LM training | 0,3587 | 0,3518 | 0,1298 | 3-gram (0,3; −1,0) |
+  | `xlsr1b_lr1e4_v2` | + LM training + Wikipedia | 0,3568 | 0,3453 | 0,1284 | 3-gram (0,9; 3,0)* |
+  | `xlsr1b_lr1e4_sp_e60_v2` | greedy | 0,3902 | 0,3845 | 0,1296 | |
+  | **`xlsr1b_lr1e4_sp_e60_v2`** | **+ LM training (hasil akhir)** | **0,3554** | **0,3389** | **0,1221** | 2-gram (0,7; 2,0) |
+  | `xlsr1b_lr1e4_sp_e60_v2` | + LM training + Wikipedia | 0,3526 | 0,3312 | 0,1205 | 3-gram (0,9; 3,0)* |
 
-  Model 1B memakai A100 (VRAM puncak 38,99 GB, muat di A100 40 GB). `xlsr1b_lr1e4_sp` lebih baik di validation
-  (0,3842 vs 0,3896 dengan LM) tetapi lebih buruk di test; selisihnya kecil dan arahnya berbalik, jadi speed
-  perturbation tidak memberi keuntungan yang jelas pada 1B.
+  Hasil utama memakai LM dari **transkrip training saja**, sehingga tidak memerlukan data di luar korpus. LM dengan
+  tambahan Wikipedia bahasa Jawa (`wikimedia/wikipedia`, subset `20231101.jv`) hanya pembanding. \* Pilihan beta berada di
+  tepi grid, jadi angkanya mungkin belum optimum. Angka validation di sini dihitung atas 280 segmen, sehingga sedikit
+  berbeda dari WER validation selama training (276 segmen).
 
-  LM dengan tambahan Wikipedia bahasa Jawa (`wikimedia/wikipedia`, subset `20231101.jv`, 465.682 kalimat termasuk
-  852 kalimat training) diuji sebagai pembanding: test 0,3685 untuk `xlsr1b_lr1e4` dan 0,3720 untuk
-  `xlsr1b_lr1e4_sp`. Untuk `xlsr1b_lr1e4`, hasilnya tidak lebih baik daripada LM dari transkrip training saja
-  (0,3682), jadi hasil utama memakai LM dari transkrip training saja dan tidak memerlukan data di luar korpus
-  kelompok. Angka greedy `xlsr300m_e60` berbeda tipis antar GPU (0,4924 L4, 0,4926 dan 0,4928 A100) karena numerik.
+  Sebelum pembaruan korpus (`859ae20`, ejaan K3 lama, referensi test berbeda sehingga **tidak sebanding**): 300M
+  `xlsr300m_e60` 0,4924 greedy / 0,4385 + LM; 300M speed perturbation 0,4806 / 0,4195; `xlsr1b_lr1e4` 0,4178 / 0,3682.
+  Disfluency (ee, eh, hmm, dst.) dibuang dari label training dan teks LM sejak `264ae59`, tetapi tetap dihitung saat
+  skoring.
 
 ---
 
@@ -221,7 +226,7 @@ Segmentasi dilakukan setelah split, sehingga semua segmen dari satu penutur teta
 |---|---|
 | RMS penutur paling pelan / paling keras | −35,6 dB (K3_S06, test) / −16,2 dB (K3_S03, train) |
 | Peak penutur paling pelan | 0,07 (K3_S06) |
-| Segmen dengan clipping (peak ≥ 0,999) | 176 dari 1.505 |
+| Segmen dengan clipping (peak ≥ 0,999) | 176 dari 1.506 |
 | DC offset | ±0 |
 
 Feature extractor wav2vec 2.0 (`do_normalize=True`) melakukan **z-normalisasi per ujaran**: x' = (x − μ) / σ. Operasi
@@ -286,6 +291,8 @@ y         = processor.tokenizer(utt.text_norm).input_ids
 | File audio panjang (sampai ±220 s) | dipotong sesuai `start`/`end` annotation (maks 24,2 s). Segmen > 20 s dibuang saat training |
 | Format tidak seragam pada korpus awal (3 file 48 kHz, 1 file kosong) | dilaporkan ke repositori korpus bersama dan diperbaiki di commit `859ae20`. `load_segment` tetap me-resample bila perlu |
 | Level rekaman beda ±20 dB, 176 segmen clipping | z-normalisasi feature extractor. Clipping dicatat untuk analisis kesalahan |
+| Ejaan transkrip K3 berbeda dari K7 (`koyo`/`kaya`, `opo`/`apa`) | disamakan di repositori korpus bersama (commit `264ae59`), lalu model final dilatih ulang |
+| VRAM XLS-R 1B | gradient checkpointing; puncak ±35–39 GB, hanya muat di A100 |
 | Perbedaan input XLS-R (attention mask) dan wav2vec2-base (tanpa mask) | feature extractor dimuat dari checkpoint masing-masing, bukan ditulis tangan |
 | Laptop anggota tanpa GPU (RAM 8 GB) | training di Google Colab Pro (A100 40 GB). Kode diuji di CPU dengan model wav2vec2 mini acak (`tests/`) |
 | VRAM XLS-R 300M | fp16, CNN dibekukan, segmen ≤ 20 s. Di A100, batch 8 dan batch 16 (8 × accumulation 2) muat tanpa `gradient_checkpointing` |
@@ -296,8 +303,8 @@ y         = processor.tokenizer(utt.text_norm).input_ids
 | Data hanya 1,9 jam, rawan overfitting | CNN dibekukan, SpecAugment (`mask_time_prob`), dropout bawaan, checkpoint dipilih dengan WER validation |
 | Dialek dan campur kode | ditangani lewat analisis per dialek (Bab 8.3), lihat keterbatasan di `docs/data_split.md` |
 
-Riwayat run yang mendasari baris di atas (validation 276 segmen, A100; waktu = `train_runtime`). Dua run `*_baseline`
-memakai manifest sebelum korpus `859ae20` (train 2 segmen lebih sedikit); manifest validation sama untuk semua run.
+Riwayat run yang mendasari baris di atas (korpus lama; validation 276 segmen, A100; waktu = `train_runtime`). Dua run
+`*_baseline` memakai manifest sebelum korpus `859ae20` (train 2 segmen lebih sedikit); manifest validation sama untuk semua run.
 
 | exp_id | Model | lr | Batch efektif | Epoch | WER val terbaik | CER val | Keluar fase blank | Waktu |
 |---|---|---|---|---|---|---|---|---|

@@ -58,7 +58,8 @@ corpus/ (metadata.csv, split.csv, annotation/*.csv, audio/*.wav)
 ```
 
 Satu segmen adalah potongan `start` sampai `end` dari annotation. Kolom `path` di manifest relatif terhadap
-`corpus/data/`. Kolom `text_norm` menjadi target CTC dan acuan skoring.
+`corpus/data/`. Kolom `text_norm` menjadi target CTC dan teks model bahasa (tanpa disfluency); skoring memakai
+`text.normalize` pada transkrip asli (kolom `text`).
 
 ## Referensi
 
@@ -69,31 +70,35 @@ Satu segmen adalah potongan `start` sampai `end` dari annotation. Kolom `path` d
 
 ## Model final
 
-`xlsr1b_lr1e4` adalah XLS-R 1B yang di-fine-tune 30 epoch (lr 1e-4, batch efektif 16, `mask_time_prob` 0,05),
-di-decode dengan beam search dan model bahasa 3-gram (KenLM) dari transkrip training saja (alpha 0,3, beta −1,0).
+`xlsr1b_lr1e4_sp_e60_v2` adalah XLS-R 1B yang di-fine-tune 60 epoch dengan speed perturbation (lr 1e-4, batch efektif 16,
+`mask_time_prob` 0,05) pada korpus commit `264ae59`, di-decode dengan beam search dan model bahasa 2-gram (KenLM) dari
+transkrip training saja (alpha 0,7, beta 2,0). Model, model bahasa, alpha, dan beta dipilih dengan WER validation.
 
 | | WER test | CER test |
 |---|---|---|
-| greedy (tanpa LM) | 0,4178 | 0,1348 |
-| beam search + LM (hasil akhir) | **0,3682** | 0,1271 |
+| greedy (tanpa LM) | 0,3845 | 0,1296 |
+| beam search + LM (hasil akhir) | **0,3389** | 0,1221 |
 
-Pembanding: `xlsr300m_e60` (XLS-R 300M, 60 epoch) 0,4928 greedy dan 0,4385 dengan LM. Rincian ada di `docs/model.md`.
+Pembanding: `xlsr1b_lr1e4_v2` (30 epoch, tanpa speed perturbation) 0,4056 greedy dan 0,3518 dengan LM. Dengan tambahan teks
+Wikipedia bahasa Jawa (data di luar korpus, hanya pembanding), model final mendapat 0,3312. Hasil run sebelum korpus
+`264ae59` (misalnya 0,3682) memakai referensi test yang berbeda, jadi tidak sebanding. Rincian ada di `docs/model.md`
+Bab 4.5.
 
 | Isi | Link |
 |---|---|
-| Model final 1B (`best/`, 3,85 GB) | https://drive.google.com/drive/folders/1rDlaU4IBZ22TgkT0N3U0mJqkq1M2ywBz |
-| Model bahasa (`train_3gram.arpa`, 0,8 MB) | https://drive.google.com/file/d/1E61upSjc4nG9wBHX37BG0QE6QNyTzs1L/view |
-| Model 300M (`best/`, 1,26 GB, lebih ringan) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
+| Model final (`best/`, ±3,9 GB) | https://drive.google.com/drive/folders/16Jig5c4ZAp_BjppxS4tgzY_JaaEK048A |
+| Model bahasa (`train_2gram.arpa`, 0,3 MB) | https://drive.google.com/file/d/16j4Q04Vids0aQgk01-EJziCviS90b5jW/view |
+| Model 300M korpus lama (`best/`, 1,26 GB, untuk demo) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
 | Semua run eksperimen | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
 
 Folder `best/` dan file LM tidak ada di GitHub. Di Colab, `main.ipynb` memakai folder Drive `asr_jawa/outputs/`
-(`outputs/runs/xlsr1b_lr1e4/best` dan `outputs/lm/train_3gram.arpa`) tanpa mengunduh ulang. Di komputer lokal, salin
-kedua item itu ke path yang sama di root repo. Model 1B butuh RAM besar, jadi Colab lebih praktis.
+(`outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` dan `outputs/lm_v2/train_2gram.arpa`) tanpa mengunduh ulang. Di komputer
+lokal, salin kedua item itu ke path yang sama di root repo. Model 1B butuh RAM besar, jadi Colab lebih praktis.
 
 ## Demo
 
-Secara default demo memakai model 300M di `results/runs/xlsr300m_e60/best` (unduh dari tabel di atas), dengan decoding greedy.
-Beam search + LM dan model 1B dipakai di `main.ipynb` Bagian 6 dan 8.
+Secara default demo memakai model 300M (dilatih pada korpus lama) di `results/runs/xlsr300m_e60/best` (unduh dari tabel di atas), dengan decoding greedy.
+Beam search + LM dan model final 1B dipakai di `main.ipynb` Bagian 6 dan 8.
 
 ```bash
 python src/demo.py
