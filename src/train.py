@@ -83,8 +83,7 @@ def make_compute_metrics(processor, spelling_map: dict | None = None):
     """WER/CER corpus-level (jiwer) atas teks yang dinormalisasi, aturan sama dengan KESEPAKATAN poin 3-4.
     ``spelling_map``: prediksi juga disamakan ke ejaan K7 (referensi sudah, lewat label ``prepare_dataset``).
 
-    shortcut: dihitung langsung dengan jiwer, belum lewat metrics.corpus_scores (Nao belum selesai);
-    ganti ke metrics.corpus_scores bila sudah ada supaya angka validation = angka evaluasi akhir.
+    Aturannya sama dengan ``metrics.corpus_scores`` (normalisasi, referensi kosong dilewati).
     """
     import jiwer
 

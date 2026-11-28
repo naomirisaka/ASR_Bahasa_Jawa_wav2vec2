@@ -127,7 +127,7 @@ Evaluasi                             text.normalize ref & hyp → WER/CER corpus
 ### 4.3 Library dan framework
 
 Training dijalankan di Google Colab Pro dengan GPU NVIDIA A100-SXM4 40 GB (CUDA 13.0). Kolom "Colab" diambil dari sel
-versi di `colab_train.ipynb` (bagian 5) dan menjadi versi yang dilaporkan. Kolom "Laptop" adalah versi untuk menguji
+versi di `colab_train.ipynb` (bagian 7) dan menjadi versi yang dilaporkan. Kolom "Laptop" adalah versi untuk menguji
 kode di CPU (`tests/`). Kode berjalan di kedua lingkungan.
 
 | Library | Colab (training) | Laptop (tes CPU) | Kegunaan | Sumber |
@@ -172,13 +172,13 @@ ditetapkan Anggota 3 (Bab 5.5, 6, Lampiran D).
   `audio.resample`) sebelum masuk processor.
 - `attention_mask` hanya dikirim untuk XLS-R. Untuk wav2vec2-base, batch cukup di-pad nol, sesuai cara model itu
   di-pretrain. Processor yang tersimpan bersama checkpoint fine-tuning sudah membawa pengaturan ini.
-- **Beam search + model bahasa n-gram** (`src/lm.py`, `colab_train.ipynb` Bagian 8A): pyctcdecode 0.5.0 [Kensho,
+- **Beam search + model bahasa n-gram** (`src/lm.py`, `colab_train.ipynb` bagian 3 dan 4): pyctcdecode 0.5.0 [Kensho,
   github.com/kensho-technologies/pyctcdecode] dengan n-gram KenLM [Heafield 2011, github.com/kpu/kenlm] yang dilatih
   `lmplz` (modified Kneser-Ney) dari transkrip training saja, opsional ditambah Wikipedia bahasa Jawa. Skor beam =
   log P_ctc + alpha·log P_lm + beta·jumlah kata. Pilihan LM, alpha, dan beta ditentukan dengan WER validation; test
   dievaluasi sekali. Alur mengikuti von Platen (2022), huggingface.co/blog/wav2vec2-with-ngram.
 
-  Hasil pada korpus `264ae59` (beam 64; LM, alpha, beta dipilih dengan WER validation; `colab_train.ipynb` RUN 19):
+  Hasil pada korpus `264ae59` (beam 64; LM, alpha, beta dipilih dengan WER validation; `colab_train.ipynb` bagian 4):
 
   | Model | Decoding | WER val | WER test | CER test | LM terpilih (alpha, beta) |
   |---|---|---|---|---|---|

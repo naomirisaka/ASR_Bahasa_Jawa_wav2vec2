@@ -1,0 +1,23 @@
+{
+  "exp_id": "xlsr1b_lr1e4_v2_raw",
+  "checkpoint": "facebook/wav2vec2-xls-r-1b",
+  "learning_rate": 0.0001,
+  "per_device_train_batch_size": 8,
+  "gradient_accumulation_steps": 2,
+  "num_train_epochs": 30,
+  "warmup_ratio": 0.1,
+  "weight_decay": 0.0,
+  "freeze_feature_encoder": true,
+  "fp16": true,
+  "max_duration_s": 20.0,
+  "mask_time_prob": 0.05,
+  "layerdrop": 0.0,
+  "eval_steps": 200,
+  "save_total_limit": 2,
+  "seed": 42,
+  "notes": "xlsr1b_lr1e4_v2 dengan label transkrip asli tanpa normalisasi",
+  "extra": {
+    "gradient_checkpointing": true,
+    "raw_text": true
+  }
+}

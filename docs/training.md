@@ -73,17 +73,18 @@ Perbedaan dengan [3]: batch efektif 16 (bukan 32), 60 epoch (bukan 30), warmup 1
 gradient checkpointing dinyalakan.
 
 Default `ExperimentConfig` tetap 30 epoch agar `xlsr300m_baseline` dapat direproduksi; `xlsr300m_e60` dan run 1B
-didefinisikan eksplisit di selnya masing-masing pada `colab_train.ipynb` (model final: RUN 22).
+ditetapkan lewat `config.json` masing-masing (dijalankan dari `colab_train.ipynb` bagian 2).
 
 ## Daftar run
 
-Validation 276 segmen. Pengaturan yang tidak tercantum sama untuk semua run (lihat Metode fine-tuning). Dua baris `*_v2`
+Validation 276 segmen. Pengaturan yang tidak tercantum sama untuk semua run (lihat Metode fine-tuning). Tiga baris `*_v2*`
 memakai korpus `264ae59`; WER-nya **tidak sebanding** dengan baris lain.
 
 | exp_id | Checkpoint | lr | Batch × accum | Epoch | `mask_time_prob` | Lainnya | Total step | WER val (step) | CER val | Train loss akhir | Waktu |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | **`xlsr1b_lr1e4_sp_e60_v2`** | XLS-R 1B | 1e-4 | 8 × 2 | 60 | 0,05 | gradient checkpointing, speed perturbation, korpus `264ae59` | 3.240 | **0,3887** (3.240) | **0,1325** | 0,046 | 135 mnt (2 sesi, A100 80 dan 40 GB) |
 | `xlsr1b_lr1e4_v2` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing, korpus `264ae59` | 1.620 | 0,3961 (1.620) | 0,1365 | 0,098 | 67 mnt (A100 80 GB) |
+| `xlsr1b_lr1e4_v2_raw` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing, korpus `264ae59`, label tanpa normalisasi | 1.620 | 0,4284 (1.620) | 0,1410 | 0,129 | 68 mnt (A100 40 GB) |
 | `xlsr1b_lr1e4` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing | 1.620 | 0,4283 (1.620) | 0,1479 | 0,098 | 65 mnt (2 sesi, A100 80 GB) |
 | `xlsr1b_lr1e4_sp` | XLS-R 1B | 1e-4 | 8 × 2 | 30 | 0,05 | gradient checkpointing, speed perturbation | 1.620 | 0,4192 (1.620) | 0,1432 | 0,101 | 68 mnt (A100 80 GB) |
 | `xlsr1b_lr1e4_sp_e60` | XLS-R 1B | 1e-4 | 8 × 2 | 60 | 0,05 | gradient checkpointing, speed perturbation | 3.240 | 0,4108 (3.240) | 0,1408 | 0,045 | 135 mnt (A100 40 GB) |
@@ -106,7 +107,7 @@ menyimpan waktu sesi terakhir. Karena `xlsr300m_lr1e4` dan `xlsr300m_mask0` hany
 `xlsr300m_baseline` (tidak memengaruhi kecepatan), `xlsr300m_baseline` diperkirakan juga ±43 mnt di A100. Run di L4
 lebih lambat daripada di A100, jadi waktunya tidak bisa dibandingkan langsung. † WER/CER validation `xlsr300m_e60_ejaan`
 dihitung dengan referensi validation yang juga disamakan ke ejaan K7, sehingga tidak sebanding dengan run lain;
-perbandingannya ada di `docs/model.md` (eksperimen ejaan).
+perbandingan di test ada pada tabel skenario lanjutan.
 
 ## Skenario eksperimen dan hasil
 
@@ -139,6 +140,33 @@ Pada korpus `264ae59` (kedua run dilatih ulang; berbeda dua hal sekaligus, speed
 | `xlsr1b_lr1e4_sp_e60_v2` | 0,3887 | 0,3845 | **0,3389** |
 
 Hasil test dan efek beam search + LM: `docs/model.md` Bab 4.5.
+
+### Perbandingan normalisasi teks
+
+`xlsr1b_lr1e4_v2_raw` sama dengan `xlsr1b_lr1e4_v2`, kecuali label training dan vocabulary diambil dari transkrip asli
+(huruf besar, tanda baca, penanda `[..]`, dan disfluency tetap ada; vocabulary 60 token, bukan 29). Checkpoint keduanya
+dipilih dengan WER validation resmi. Kedua model di-decode greedy tanpa model bahasa, lalu dinilai dengan empat cara
+skoring (referensi dan prediksi diperlakukan sama). WER/CER corpus-level (`colab_train.ipynb` bagian 5; tabel lengkap
+di `results/eval/normalisasi_compare.csv`).
+
+| Skoring | Dilatih dengan normalisasi: WER val / test | Tanpa normalisasi: WER val / test | Model final + LM: WER test |
+|---|---|---|---|
+| tanpa normalisasi | 0,4523 / 0,4544 | 0,4824 / 0,4690 | 0,3923 |
+| huruf kecil | 0,4410 / 0,4444 | 0,4754 / 0,4658 | 0,3805 |
+| huruf kecil + tanda baca dibuang | 0,4173 / 0,4204 | 0,4462 / 0,4324 | 0,3553 |
+| **normalisasi resmi** | **0,3982 / 0,4056** | 0,4286 / 0,4228 | **0,3389** |
+
+CER dengan skoring resmi: 0,1368 / 0,1371 (dengan normalisasi), 0,1407 / 0,1399 (tanpa), dan 0,1221 (model final, test).
+
+Pengamatan:
+
+- Melatih dengan label ternormalisasi lebih baik pada **semua** cara skoring, termasuk skoring tanpa normalisasi, padahal
+  model itu tidak pernah menulis huruf besar atau tanda baca.
+- Dengan skoring resmi, selisihnya 3,0 poin WER di validation dan 1,7 poin di test.
+- Cara skoring berpengaruh lebih besar daripada cara melatih: pada model yang sama, skoring resmi memberi WER 4,9–5,3 poin (test)
+  lebih rendah daripada skoring tanpa normalisasi (model ternormalisasi dan model final).
+- Batasan: satu seed, selisih di test masih dalam rentang ±0,02 yang bisa berupa variasi acak, dan label keduanya berbeda dalam
+  dua hal sekaligus (normalisasi teks dan pembuangan disfluency). Skor resmi tetap baris "normalisasi resmi".
 
 Pengamatan lain:
 

@@ -139,6 +139,17 @@ def test_demo_menu_and_mic_mode():
             out = _run_with_inputs(lambda: demo.interactive(net, proc), ["1", "", "", "q", "q"])
         assert "terlalu pendek" in out and out.count("Transkripsi:") == 1
 
+def test_demo_uses_decoder_when_given_and_falls_back_without_lm():
+    with tempfile.TemporaryDirectory() as d:
+        paths, _, best = _setup(d)
+        net, proc = infer.load_trained(best, device="cpu")
+        assert demo.load_decoder(proc, None) is None
+        assert demo.load_decoder(proc, Path(d) / "tidak_ada.arpa") is None
+        fake = mock.Mock(decode=mock.Mock(return_value="hasil decoder"))
+        wav = str(paths.corpus_data / "audio" / "a.wav")
+        out = _run_with_inputs(lambda: demo.file_mode(net, proc, fake), [wav, "q"])
+        assert "Transkripsi: hasil decoder" in out and fake.decode.called
+
 def test_demo_load_model_missing_folder_and_spinner():
     try:
         demo.load_model(Path(tempfile.gettempdir()) / "tidak_ada_model")

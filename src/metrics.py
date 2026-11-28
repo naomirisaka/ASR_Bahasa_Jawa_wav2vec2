@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from structs import EvalResult, Prediction
+from structs import TARGET_SR, EvalResult, Paths, Prediction, Utterance
 import text
 
 
@@ -507,6 +507,65 @@ def plot_error_analysis(
         save_path.parent.mkdir(parents=True, exist_ok=True)
         fig.savefig(save_path, dpi=300, bbox_inches="tight")
     return fig
+
+
+def load_predictions(csv_path, manifest: pd.DataFrame) -> dict[str, list[Prediction]]:
+    """CSV berkolom ``exp_id, utt_id, hypothesis`` -> ``{exp_id: prediksi}``, referensi diambil dari ``manifest``.
+    Tiap run harus memuat tepat semua segmen manifest."""
+    df = pd.read_csv(csv_path, keep_default_na=False)  # hipotesis kosong tetap string kosong
+    ref = dict(zip(manifest.utt_id, manifest.text))
+    out = {}
+    for exp_id, g in df.groupby("exp_id"):
+        assert sorted(g.utt_id) == sorted(ref), f"{exp_id}: segmen prediksi tidak sama dengan manifest"
+        out[exp_id] = [Prediction(utt_id=u, reference=ref[u], hypothesis=h) for u, h in zip(g.utt_id, g.hypothesis)]
+    return out
+
+
+def plot_learning_curves(runs_dir, groups: dict[str, list[str]], loss_exp: str,
+                         save_path: Path | None = None) -> plt.Figure:
+    """Satu panel WER validation per kelompok run (``{judul: [exp_id]}``), ditambah panel loss untuk ``loss_exp``."""
+    def history(exp_id: str) -> list[dict]:
+        return json.loads((Path(runs_dir) / exp_id / "log_history.json").read_text(encoding="utf-8"))["log_history"]
+
+    def curve(ax, exp_id: str, key: str, label: str):
+        points = [(x["step"], x[key]) for x in history(exp_id) if key in x]
+        ax.plot(*zip(*points), label=label)
+
+    fig, axes = plt.subplots(1, len(groups) + 1, figsize=(5.5 * (len(groups) + 1), 4.5))
+    for ax, (title, exp_ids) in zip(axes, groups.items()):
+        for exp_id in exp_ids:
+            curve(ax, exp_id, "eval_wer", exp_id)
+        ax.set(title=title, xlabel="step", ylabel="WER validation", ylim=(0.35, 1.05))
+        ax.legend(fontsize=7)
+    curve(axes[-1], loss_exp, "loss", "train")
+    curve(axes[-1], loss_exp, "eval_loss", "validation")
+    axes[-1].set(title=f"Loss {loss_exp}", xlabel="step", ylabel="CTC loss", yscale="log")
+    axes[-1].legend(fontsize=8)
+    for ax in axes:
+        ax.grid(linestyle="--", alpha=0.4)
+    plt.tight_layout()
+    if save_path is not None:
+        save_path.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    return fig
+
+
+def export_example_audio(examples: pd.DataFrame, manifest: pd.DataFrame, paths: Paths, out_dir: Path) -> pd.DataFrame:
+    """Simpan audio tiap contoh (``select_examples``) sebagai WAV 16 kHz untuk diputar saat presentasi."""
+    import soundfile as sf
+
+    import audio
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("*.wav"):
+        old.unlink()
+    rows = []
+    for category, utt_id in zip(examples.category, examples.utt_id):
+        utt = Utterance.from_row(manifest[manifest.utt_id == utt_id].iloc[0])
+        name = f"{category.lower()}_{utt_id}.wav"
+        sf.write(out_dir / name, audio.load_segment(utt, paths), TARGET_SR, subtype="PCM_16")
+        rows.append({"category": category, "utt_id": utt_id, "file": name, "durasi_s": round(utt.duration, 2)})
+    return pd.DataFrame(rows)
 
 
 def scores_by_df(per_utt: pd.DataFrame, column: str) -> pd.DataFrame:

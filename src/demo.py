@@ -11,10 +11,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import numpy as np
 import soundfile as sf
-import gradio as gr
 import infer
 
-DEFAULT_MODEL = Path(__file__).resolve().parent.parent / "results" / "runs" / "xlsr300m_e60" / "best"
+ROOT = Path(__file__).resolve().parent.parent
+FINAL_MODEL = ROOT / "outputs" / "runs" / "xlsr1b_lr1e4_sp_e60_v2" / "best"
+FALLBACK_MODEL = ROOT / "results" / "runs" / "xlsr300m_e60" / "best"  # lebih ringan, korpus lama
+DEFAULT_MODEL = FINAL_MODEL if (FINAL_MODEL / "model.safetensors").is_file() else FALLBACK_MODEL
+DEFAULT_LM = ROOT / "outputs" / "lm_v2" / "train_2gram.arpa"
+ALPHA, BETA = 0.7, 2.0  # dipilih di validation untuk model final
 MIC_SR = 16000
 MIN_REC_S = 0.3
 QUIET_PEAK = 0.01
@@ -82,6 +86,19 @@ def load_model(model_dir):
         infer.transcribe(np.zeros(MIC_SR, dtype="float32"), MIC_SR, model, processor)  # pemanasan
     return model, processor
 
+def load_decoder(processor, arpa, alpha: float = ALPHA, beta: float = BETA):
+    """Decoder beam search + LM, atau ``None`` (greedy) bila file LM atau pustakanya tidak ada."""
+    if not arpa or not Path(arpa).is_file():
+        return None
+    try:
+        import kenlm, pyctcdecode  # noqa: F401, E401
+    except ImportError:
+        print("kenlm / pyctcdecode belum terpasang, memakai decoding greedy.")
+        return None
+    import lm
+
+    return lm.build_decoder(processor, arpa, alpha=alpha, beta=beta)
+
 def record_mic(sr: int = MIC_SR) -> np.ndarray:
     import sounddevice as sd
 
@@ -94,12 +111,12 @@ def record_mic(sr: int = MIC_SR) -> np.ndarray:
         input(">> Merekam... bicara sekarang, tekan Enter untuk berhenti. ")
     return np.concatenate(chunks)[:, 0] if chunks else np.zeros(0, dtype="float32")
 
-def _show(wav, sr, model, processor) -> None:
+def _show(wav, sr, model, processor, decoder=None) -> None:
     with Spinner("Memproses audio"):
-        text = infer.transcribe(wav, sr, model, processor)
+        text = infer.transcribe(wav, sr, model, processor, decoder=decoder)
     print("Transkripsi:", text if text else "(kosong, tidak ada ucapan terdeteksi)")
 
-def mic_mode(model, processor) -> None:
+def mic_mode(model, processor, decoder=None) -> None:
     while True:
         cmd = input("Enter = mulai rekam, q = kembali: ").strip().lower()
         if cmd == "q":
@@ -117,9 +134,9 @@ def mic_mode(model, processor) -> None:
             continue
         if float(np.abs(wav).max()) < QUIET_PEAK:
             print("Peringatan: suara hampir tidak terdengar. Cek mikrofon yang dipilih di pengaturan sistem.")
-        _show(wav, MIC_SR, model, processor)
+        _show(wav, MIC_SR, model, processor, decoder)
 
-def file_mode(model, processor) -> None:
+def file_mode(model, processor, decoder=None) -> None:
     """Tanya path file berulang kali; baris kosong atau ``q`` kembali ke menu."""
     while True:
         raw = input("Path file audio (kosong atau q = kembali): ").strip().strip('"').strip("'")
@@ -134,22 +151,24 @@ def file_mode(model, processor) -> None:
         except Exception as e:
             print(f"Gagal membaca audio ({type(e).__name__}: {e})")
             continue
-        _show(wav, sr, model, processor)
+        _show(wav, sr, model, processor, decoder)
 
-def interactive(model, processor) -> None:
+def interactive(model, processor, decoder=None) -> None:
     while True:
         print(MENU)
         choice = input("Pilihan: ").strip().lower()
         if choice == "1":
-            mic_mode(model, processor)
+            mic_mode(model, processor, decoder)
         elif choice == "2":
-            file_mode(model, processor)
+            file_mode(model, processor, decoder)
         elif choice in ("q", ""):
             return
         else:
             print("Pilihan tidak dikenal. Ketik 1, 2, atau q.")
 
-def launch_web(model, processor) -> None:
+def launch_web(model, processor, decoder=None, share: bool = False) -> None:
+    import gradio as gr
+
     MIC, FILE = "mic", "file"
     EMPTY_HINT = "Transkripsi akan muncul di sini setelah Submit."
     css = "#audio_mic, #audio_up { min-height: 320px; } #audio_mic audio, #audio_up audio { width: 100%; }"
@@ -159,7 +178,7 @@ def launch_web(model, processor) -> None:
         if audio_in is None:
             return "Belum ada audio. Rekam suara atau unggah file dulu, lalu tekan Submit."
         sr, wav = audio_in
-        text = infer.transcribe(wav, sr, model, processor)
+        text = infer.transcribe(wav, sr, model, processor, decoder=decoder)
         return text if text else "(Tidak ada ucapan yang terdeteksi.)"
 
     blocks_kw = {"css": css} if "css" in inspect.signature(gr.Blocks.__init__).parameters else {}
@@ -188,13 +207,18 @@ def launch_web(model, processor) -> None:
         kwargs["footer_links"] = []
     if "css" in params:
         kwargs["css"] = css
-    app.launch(**kwargs)
+    app.launch(share=share, **kwargs)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", default=str(DEFAULT_MODEL), help="folder model terlatih (default: results/runs/xlsr300m_e60/best)")
+    ap.add_argument("--model", default=str(DEFAULT_MODEL), help="folder model (default: model final bila ada, selain itu 300M)")
+    ap.add_argument("--lm", default=str(DEFAULT_LM), help="file ARPA untuk beam search (default: outputs/lm_v2/train_2gram.arpa)")
+    ap.add_argument("--no-lm", action="store_true", help="decoding greedy")
+    ap.add_argument("--alpha", type=float, default=ALPHA)
+    ap.add_argument("--beta", type=float, default=BETA)
     ap.add_argument("--web", action="store_true", help="antarmuka web Gradio, bukan terminal")
+    ap.add_argument("--share", action="store_true", help="dengan --web: buat link publik sementara (mis. di Colab)")
     args = ap.parse_args()
 
     try:
@@ -202,10 +226,12 @@ def main() -> None:
     except FileNotFoundError as e:
         sys.exit(str(e))
 
+    decoder = None if args.no_lm else load_decoder(processor, args.lm, args.alpha, args.beta)
+    print(f"Model: {args.model}\nDecoding: {'beam search + model bahasa' if decoder else 'greedy'}")
     if args.web:
-        launch_web(model, processor)
+        launch_web(model, processor, decoder, args.share)
     else:
-        interactive(model, processor)
+        interactive(model, processor, decoder)
 
 if __name__ == "__main__":
     main()

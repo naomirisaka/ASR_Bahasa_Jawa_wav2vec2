@@ -97,8 +97,9 @@ lokal, salin kedua item itu ke path yang sama di root repo. Model 1B butuh RAM b
 
 ## Demo
 
-Secara default demo memakai model 300M (dilatih pada korpus lama) di `results/runs/xlsr300m_e60/best` (unduh dari tabel di atas), dengan decoding greedy.
-Beam search + LM dan model final 1B dipakai di `main.ipynb` Bagian 6 dan 8.
+Demo memakai model final dengan beam search + model bahasa bila `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` dan
+`outputs/lm_v2/train_2gram.arpa` ada (lihat tabel link di atas) serta `kenlm` dan `pyctcdecode` terpasang (di Linux atau
+Colab). Tanpa itu, demo memakai XLS-R 300M di `results/runs/xlsr300m_e60/best` (korpus lama) dengan decoding greedy.
 
 ```bash
 python src/demo.py
@@ -119,6 +120,8 @@ file audio. Sample rate dan jumlah kanal bebas karena `infer` mengubahnya ke 16 
 |---|---|
 | `python src/demo.py --web` | antarmuka web Gradio |
 | `python src/demo.py --model <folder>` | pakai folder model lain |
+| `python src/demo.py --no-lm` | decoding greedy |
+| `python src/demo.py --web --share` | link publik sementara, untuk mikrofon lewat browser dari Colab |
 
 Semua paket yang dibutuhkan demo sudah ada di `requirements.txt`.
 
