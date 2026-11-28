@@ -87,7 +87,6 @@ def load_model(model_dir):
     return model, processor
 
 def load_decoder(processor, arpa, alpha: float = ALPHA, beta: float = BETA):
-    """Decoder beam search + LM, atau ``None`` (greedy) bila file LM atau pustakanya tidak ada."""
     if not arpa or not Path(arpa).is_file():
         return None
     try:
@@ -137,7 +136,6 @@ def mic_mode(model, processor, decoder=None) -> None:
         _show(wav, MIC_SR, model, processor, decoder)
 
 def file_mode(model, processor, decoder=None) -> None:
-    """Tanya path file berulang kali; baris kosong atau ``q`` kembali ke menu."""
     while True:
         raw = input("Path file audio (kosong atau q = kembali): ").strip().strip('"').strip("'")
         if raw.lower() in ("", "q"):
