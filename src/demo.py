@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FINAL_MODEL = ROOT / "outputs" / "runs" / "xlsr1b_lr1e4_sp_e60_v2" / "best"
 FALLBACK_MODEL = ROOT / "results" / "runs" / "xlsr300m_e60" / "best"  # lebih ringan, korpus lama
 DEFAULT_MODEL = FINAL_MODEL if (FINAL_MODEL / "model.safetensors").is_file() else FALLBACK_MODEL
-DEFAULT_LM = ROOT / "outputs" / "lm_v2" / "train_2gram.arpa"
+DEFAULT_LM = ROOT / "results" / "lm" / "train_2gram.arpa"
 ALPHA, BETA = 0.7, 2.0  # dipilih di validation untuk model final
 MIC_SR = 16000
 MIN_REC_S = 0.3
@@ -213,7 +213,7 @@ def launch_web(model, processor, decoder=None, share: bool = False) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default=str(DEFAULT_MODEL), help="folder model (default: model final bila ada, selain itu 300M)")
-    ap.add_argument("--lm", default=str(DEFAULT_LM), help="file ARPA untuk beam search (default: outputs/lm_v2/train_2gram.arpa)")
+    ap.add_argument("--lm", default=str(DEFAULT_LM), help="file ARPA untuk beam search (default: results/lm/train_2gram.arpa)")
     ap.add_argument("--no-lm", action="store_true", help="decoding greedy")
     ap.add_argument("--alpha", type=float, default=ALPHA)
     ap.add_argument("--beta", type=float, default=BETA)

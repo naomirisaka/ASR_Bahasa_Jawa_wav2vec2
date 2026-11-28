@@ -15,6 +15,10 @@ transformers==5.22.1
 datasets==4.8.5
 accelerate==1.15.0
 
+# Beam search + LM (opsional, Linux/Colab) tidak dicantumkan: pyctcdecode 0.5.0 meminta numpy<2.
+#   pip install --no-deps pyctcdecode==0.5.0 pygtrie
+#   kenlm: dibangun otomatis oleh main.ipynb di Colab (README, bagian "Cara Menjalankan")
+
 # Demo dan testing
 gradio>=5.0
 sounddevice>=0.4.6

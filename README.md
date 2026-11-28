@@ -14,15 +14,25 @@ Kelompok 7
 
 ## Cara Menjalankan
 
+**Google Colab (disarankan, GPU T4).**
+
+1. Buka `main.ipynb` dari repo ini di Colab, pilih runtime GPU.
+2. Buat Colab secret `GITHUB_TOKEN` (token GitHub dengan akses baca ke repo ini) dan izinkan untuk notebook. Tanpa
+   secret, token diminta lewat kotak input.
+3. **Run all.** Repo, paket, model final (±3,9 GB, dari Drive), dan KenLM disiapkan otomatis.
+
+**Lokal.**
+
 ```bash
 git clone https://github.com/naomirisaka/ASR_Bahasa_Jawa_wav2vec2.git
 cd ASR_Bahasa_Jawa_wav2vec2
-pip install -r requirements.txt
+pip install -r requirements.txt notebook
 jupyter notebook main.ipynb
 ```
 
-Jalankan Bagian 0 di `main.ipynb` lebih dulu. Setelah itu tiap bagian bisa berjalan sendiri karena hasilnya
-tersimpan ke file. Di Colab atau Kaggle, pakai sel pertama notebook untuk clone dan install.
+Model final diunduh otomatis ke `outputs/runs/` saat Bagian 0 dijalankan. Model 1B butuh RAM besar. Tanpa `kenlm`
+(misalnya di Windows) notebook tetap jalan sampai selesai: hasil beam search + LM dibaca dari
+`results/eval/final_lm_predictions.csv` dan demo memakai greedy.
 
 ## Struktur
 
@@ -39,11 +49,15 @@ tersimpan ke file. Di Colab atau Kaggle, pakai sel pertama notebook untuk clone 
 │   ├── train.py
 │   ├── metrics.py
 │   ├── infer.py
+│   ├── lm.py
 │   └── demo.py
 ├── data/               manifest, vocab, laporan data
 ├── tests/
 ├── docs/
-└── results/runs/       satu folder per eksperimen
+└── results/
+    ├── runs/           satu folder per eksperimen
+    ├── eval/           tabel, grafik, dan prediksi evaluasi
+    └── lm/             model bahasa final (train_2gram.arpa)
 ```
 
 ## Alur data
@@ -87,18 +101,17 @@ Bab 4.5.
 | Isi | Link |
 |---|---|
 | Model final (`best/`, ±3,9 GB) | https://drive.google.com/drive/folders/16Jig5c4ZAp_BjppxS4tgzY_JaaEK048A |
-| Model bahasa (`train_2gram.arpa`, 0,3 MB) | https://drive.google.com/file/d/16j4Q04Vids0aQgk01-EJziCviS90b5jW/view |
+| Model bahasa (`train_2gram.arpa`, 0,3 MB) | ada di repo: `results/lm/train_2gram.arpa` |
 | Model 300M korpus lama (`best/`, 1,26 GB, untuk demo) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
 | Semua run eksperimen | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
 
-Folder `best/` dan file LM tidak ada di GitHub. Di Colab, `main.ipynb` memakai folder Drive `asr_jawa/outputs/`
-(`outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` dan `outputs/lm_v2/train_2gram.arpa`) tanpa mengunduh ulang. Di komputer
-lokal, salin kedua item itu ke path yang sama di root repo. Model 1B butuh RAM besar, jadi Colab lebih praktis.
+Folder `best/` tidak ada di GitHub. `main.ipynb` mengunduhnya ke `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best`; unduhan
+manual ke path yang sama juga bisa.
 
 ## Demo
 
-Demo memakai model final dengan beam search + model bahasa bila `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` dan
-`outputs/lm_v2/train_2gram.arpa` ada (lihat tabel link di atas) serta `kenlm` dan `pyctcdecode` terpasang (di Linux atau
+Demo memakai model final bila `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` ada (lihat tabel link di atas), dengan beam
+search + model bahasa bila `kenlm` dan `pyctcdecode` terpasang (di Linux atau
 Colab). Tanpa itu, demo memakai XLS-R 300M di `results/runs/xlsr300m_e60/best` (korpus lama) dengan decoding greedy.
 
 ```bash
