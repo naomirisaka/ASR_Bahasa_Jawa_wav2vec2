@@ -1,20 +1,24 @@
 model,split,skoring,wer,cer
-dilatih DENGAN normalisasi,val,1 tanpa normalisasi,0.45234248788368336,0.15068348736690446
-dilatih DENGAN normalisasi,val,2 huruf kecil,0.4410339256865913,0.14509610992023053
-dilatih DENGAN normalisasi,val,3 huruf kecil + tanpa tanda baca,0.4172894364774793,0.13897837091578463
-dilatih DENGAN normalisasi,val,4 normalisasi resmi,0.3981684252438782,0.1367996318974976
+dilatih DENGAN normalisasi,val,1 tanpa normalisasi,0.45254442649434573,0.15085919106019607
+dilatih DENGAN normalisasi,val,2 huruf kecil,0.441437802907916,0.14527181361352215
+dilatih DENGAN normalisasi,val,3 huruf kecil + tanpa tanda baca,0.4176933952736821,0.13915536833162237
+dilatih DENGAN normalisasi,val,4 normalisasi resmi,0.39856659366912206,0.13697660425441546
 dilatih DENGAN normalisasi,test,1 tanpa normalisasi,0.4543876567020251,0.14928122635613014
 dilatih DENGAN normalisasi,test,2 huruf kecil,0.4443587270973963,0.14441264515280108
 dilatih DENGAN normalisasi,test,3 huruf kecil + tanpa tanda baca,0.420443587270974,0.13899741738957685
 dilatih DENGAN normalisasi,test,4 normalisasi resmi,0.4056316590563166,0.13714323554731475
-dilatih TANPA normalisasi,val,1 tanpa normalisasi,0.4824313408723748,0.15335418350493726
-dilatih TANPA normalisasi,val,2 huruf kecil,0.47536348949919227,0.1502266577643462
-dilatih TANPA normalisasi,val,3 huruf kecil + tanpa tanda baca,0.4461724904059786,0.14294311303054977
-dilatih TANPA normalisasi,val,4 normalisasi resmi,0.42862830977503485,0.14072841822107388
-dilatih TANPA normalisasi,test,1 tanpa normalisasi,0.46904532304725166,0.1512878713115563
-dilatih TANPA normalisasi,test,2 huruf kecil,0.46576663452266154,0.14964308036448568
-dilatih TANPA normalisasi,test,3 huruf kecil + tanpa tanda baca,0.43240115718418515,0.14151380703264685
-dilatih TANPA normalisasi,test,4 normalisasi resmi,0.4227549467275495,0.13989139792066752
+dilatih TANPA normalisasi,val,1 tanpa normalisasi,0.48263327948303714,0.1533893242435956
+dilatih TANPA normalisasi,val,2 huruf kecil,0.4755654281098546,0.15026179850300453
+dilatih TANPA normalisasi,val,3 huruf kecil + tanpa tanda baca,0.44637446980407997,0.1429785125137173
+dilatih TANPA normalisasi,val,4 normalisasi resmi,0.4284292255624129,0.14076381269245744
+dilatih TANPA normalisasi,test,1 tanpa normalisasi,0.46923818707810994,0.1512878713115563
+dilatih TANPA normalisasi,test,2 huruf kecil,0.46595949855351976,0.14964308036448568
+dilatih TANPA normalisasi,test,3 huruf kecil + tanpa tanda baca,0.43259402121504337,0.14151380703264685
+dilatih TANPA normalisasi,test,4 normalisasi resmi,0.4229452054794521,0.13989139792066752
+model final + LM (dengan normalisasi),val,1 tanpa normalisasi,0.4159935379644588,0.14119548792915626
+model final + LM (dengan normalisasi),val,2 huruf kecil,0.40246365105008075,0.13557296974382402
+model final + LM (dengan normalisasi),val,3 huruf kecil + tanpa tanda baca,0.37749949505150476,0.12963290735955255
+model final + LM (dengan normalisasi),val,4 normalisasi resmi,0.35536531953016126,0.12727851909531732
 model final + LM (dengan normalisasi),test,1 tanpa normalisasi,0.3922854387656702,0.13441231619461166
 model final + LM (dengan normalisasi),test,2 huruf kecil,0.3805207328833173,0.12937925589657553
 model final + LM (dengan normalisasi),test,3 huruf kecil + tanpa tanda baca,0.35525554484088717,0.12393218992119727

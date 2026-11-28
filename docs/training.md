@@ -149,14 +149,15 @@ dipilih dengan WER validation resmi. Kedua model di-decode greedy tanpa model ba
 skoring (referensi dan prediksi diperlakukan sama). WER/CER corpus-level (`colab_train.ipynb` bagian 5; tabel lengkap
 di `results/eval/normalisasi_compare.csv`).
 
-| Skoring | Dilatih dengan normalisasi: WER val / test | Tanpa normalisasi: WER val / test | Model final + LM: WER test |
+| Skoring | Dilatih dengan normalisasi: WER val / test | Tanpa normalisasi: WER val / test | Model final + LM: WER val / test |
 |---|---|---|---|
-| tanpa normalisasi | 0,4523 / 0,4544 | 0,4824 / 0,4690 | 0,3923 |
-| huruf kecil | 0,4410 / 0,4444 | 0,4754 / 0,4658 | 0,3805 |
-| huruf kecil + tanda baca dibuang | 0,4173 / 0,4204 | 0,4462 / 0,4324 | 0,3553 |
-| **normalisasi resmi** | **0,3982 / 0,4056** | 0,4286 / 0,4228 | **0,3389** |
+| tanpa normalisasi | 0,4525 / 0,4544 | 0,4826 / 0,4692 | 0,4160 / 0,3923 |
+| huruf kecil | 0,4414 / 0,4444 | 0,4756 / 0,4660 | 0,4025 / 0,3805 |
+| huruf kecil + tanda baca dibuang | 0,4177 / 0,4204 | 0,4464 / 0,4326 | 0,3775 / 0,3553 |
+| **normalisasi resmi** | **0,3986 / 0,4056** | 0,4284 / 0,4229 | **0,3554 / 0,3389** |
 
-CER dengan skoring resmi: 0,1368 / 0,1371 (dengan normalisasi), 0,1407 / 0,1399 (tanpa), dan 0,1221 (model final, test).
+CER val / test dengan skoring resmi: 0,1370 / 0,1371 (dengan normalisasi), 0,1408 / 0,1399 (tanpa), dan 0,1273 / 0,1221
+(model final).
 
 Pengamatan:
 
