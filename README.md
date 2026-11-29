@@ -1,7 +1,7 @@
 # ASR Bahasa Jawa dengan wav2vec 2.0
 ## Pembangunan Sistem Pengenal Ucapan Bahasa Daerah Indonesia
 Proyek ini melakukan fine-tuning wav2vec 2.0 dengan CTC pada korpus bahasa Jawa gabungan K7 dan K3 (20 penutur, ±3,3 jam). 
-Model final XLS-R 1B dengan beam search + model bahasa n-gram; pembandingnya XLS-R 300M dan wav2vec2-base.
+Model final XLS-R 1B dengan beam search + model bahasa n-gram, dengan pembanding XLS-R 300M dan wav2vec2-base.
 
 Kelompok 7
 | Nama | NIM |
@@ -31,7 +31,7 @@ jupyter notebook main.ipynb
 ```
 
 Model final diunduh otomatis ke `outputs/runs/` saat Bagian 0 dijalankan. Model 1B butuh RAM besar. Tanpa `kenlm`
-(misalnya di Windows) notebook tetap jalan sampai selesai: hasil beam search + LM dibaca dari
+(misalnya di Windows) notebook tetap jalan sampai selesai. Hasil beam search + LM dibaca dari
 `results/eval/final_lm_predictions.csv` dan demo memakai greedy.
 
 ## Struktur
@@ -39,6 +39,7 @@ Model final diunduh otomatis ke `outputs/runs/` saat Bagian 0 dijalankan. Model 
 ```
 ├── main.ipynb          alur utama dari data sampai demo
 ├── colab_train.ipynb   training di Google Colab
+├── requirements.txt    daftar library
 ├── corpus/             korpus bersama K7 dan K3 (read-only)
 ├── src/
 │   ├── structs.py
@@ -50,6 +51,7 @@ Model final diunduh otomatis ke `outputs/runs/` saat Bagian 0 dijalankan. Model 
 │   ├── metrics.py
 │   ├── infer.py
 │   ├── lm.py
+│   ├── spelling.py
 │   └── demo.py
 ├── data/               manifest, vocab, laporan data
 ├── tests/
@@ -72,7 +74,7 @@ corpus/ (metadata.csv, split.csv, annotation/*.csv, audio/*.wav)
 ```
 
 Satu segmen adalah potongan `start` sampai `end` dari annotation. Kolom `path` di manifest relatif terhadap
-`corpus/data/`. Kolom `text_norm` menjadi target CTC dan teks model bahasa (tanpa disfluency); skoring memakai
+`corpus/data/`. Kolom `text_norm` menjadi target CTC dan teks model bahasa (tanpa disfluency). Skoring memakai
 `text.normalize` pada transkrip asli (kolom `text`).
 
 ## Referensi
@@ -93,7 +95,7 @@ transkrip training saja (alpha 0,7, beta 2,0). Model, model bahasa, alpha, dan b
 | greedy (tanpa LM) | 0,3845 | 0,1296 |
 | beam search + LM (hasil akhir) | **0,3389** | 0,1221 |
 
-Pembanding: `xlsr1b_lr1e4_v2` (30 epoch, tanpa speed perturbation) 0,4056 greedy dan 0,3518 dengan LM. Dengan tambahan teks
+Pembanding, yaitu `xlsr1b_lr1e4_v2` (30 epoch, tanpa speed perturbation) 0,4056 greedy dan 0,3518 dengan LM. Dengan tambahan teks
 Wikipedia bahasa Jawa (data di luar korpus, hanya pembanding), model final mendapat 0,3312. Hasil run sebelum korpus
 `264ae59` (misalnya 0,3682) memakai referensi test yang berbeda, jadi tidak sebanding. Rincian ada di `docs/model.md`
 Bab 4.5.
@@ -101,18 +103,18 @@ Bab 4.5.
 | Isi | Link |
 |---|---|
 | Model final (`best/`, ±3,9 GB) | https://drive.google.com/drive/folders/16Jig5c4ZAp_BjppxS4tgzY_JaaEK048A |
-| Model bahasa (`train_2gram.arpa`, 0,3 MB) | ada di repo: `results/lm/train_2gram.arpa` |
+| Model bahasa (`train_2gram.arpa`, 0,3 MB) | ada di repo pada `results/lm/train_2gram.arpa` |
 | Model 300M korpus lama (`best/`, 1,26 GB, untuk demo) | https://drive.google.com/drive/folders/1BklS_ImNPg769f0H4H-9UeM6VU6UhKhO |
 | Semua run eksperimen | https://drive.google.com/drive/folders/1rnFssfSh4kLLMMvhFvFZjsKxd6KlY4yR |
 
-Folder `best/` tidak ada di GitHub. `main.ipynb` mengunduhnya ke `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best`; unduhan
+Folder `best/` tidak ada di GitHub. `main.ipynb` mengunduhnya ke `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best`. Unduhan
 manual ke path yang sama juga bisa.
 
 ## Demo
 
-Demo memakai model final bila `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` ada (lihat tabel link di atas), dengan beam
-search + model bahasa bila `kenlm` dan `pyctcdecode` terpasang (di Linux atau
-Colab). Tanpa itu, demo memakai XLS-R 300M di `results/runs/xlsr300m_e60/best` (korpus lama) dengan decoding greedy.
+Demo memakai model final bila `outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best` ada (lihat tabel link di atas). Bila tidak ada, demo
+memakai XLS-R 300M di `results/runs/xlsr300m_e60/best` (korpus lama). Decoding memakai beam search + model bahasa bila
+`kenlm` dan `pyctcdecode` terpasang (di Linux atau Colab), selain itu greedy.
 
 ```bash
 python src/demo.py
@@ -134,6 +136,8 @@ file audio. Sample rate dan jumlah kanal bebas karena `infer` mengubahnya ke 16 
 | `python src/demo.py --web` | antarmuka web Gradio |
 | `python src/demo.py --model <folder>` | pakai folder model lain |
 | `python src/demo.py --no-lm` | decoding greedy |
+| `python src/demo.py --lm <file.arpa>` | pakai model bahasa lain |
+| `python src/demo.py --alpha <a> --beta <b>` | ubah bobot model bahasa dan bonus kata |
 | `python src/demo.py --web --share` | link publik sementara, untuk mikrofon lewat browser dari Colab |
 
 Semua paket yang dibutuhkan demo sudah ada di `requirements.txt`.
@@ -141,7 +145,7 @@ Semua paket yang dibutuhkan demo sudah ada di `requirements.txt`.
 **Memakai model lain.** Contohnya.
 
 ```bash
-python src/demo.py --model results/runs/xlsr300m_lr1e4/best
+python src/demo.py --model outputs/runs/xlsr1b_lr1e4_sp_e60_v2/best
 ```
 
 Folder yang diberikan harus berisi `config.json`, `model.safetensors`, `vocab.json`, `processor_config.json`, dan
